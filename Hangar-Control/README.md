@@ -13,7 +13,7 @@ Central dos meus projetos, desenhada como um **sistema orbital**: o sol é o Han
 
 Planejamento e andamento: [docs/PLANEJAMENTO_2026-11-29.md](docs/PLANEJAMENTO_2026-11-29.md).
 
-Fluxograma funcional (telas, botões, rotas, coletas, com arquivo:linha): [docs/fluxograma/index.html](docs/fluxograma/index.html). Mudança funcional no Hangar atualiza o fluxograma no mesmo commit (áreas em `docs/fluxograma/areas/`, data e histórico em `meta.js`).
+Fluxograma funcional (telas, botões, rotas, coletas, com arquivo:linha): [docs/fluxograma/index.html](docs/fluxograma/index.html). Mudança funcional no Hangar atualiza o fluxograma no mesmo commit (áreas em `docs/fluxograma/areas/`, data e histórico em `meta.js`). Publicado como página privada em <https://claude.ai/artifact/MCBBwMQg6PEN6BhSUXRSBZ>: depois de mexer no fluxograma, republicar com o mesmo `index.html` e os arquivos de `areas/`.
 
 ## Endereços
 
