@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Hangar · Sistema{% endblock %}
+{% block pagina %}pg-sistema{% endblock %}
 {% block conteudo %}
 <header class="topo">
   <div>
@@ -18,6 +19,8 @@
 <p class="aviso-demo" id="aviso-demo" hidden>Dados de demonstração.</p>
 <p class="aviso-velho" id="aviso-velho" hidden></p>
 
+<div class="sis-colunas">
+<div class="sis-esq">
 <section class="orbital" id="orbital" aria-label="Sistema orbital dos projetos">
   <svg id="ceu" viewBox="-200 -200 400 400" role="img" aria-labelledby="ceu-titulo">
     <title id="ceu-titulo">Projetos em órbita em volta do Hangar</title>
@@ -25,6 +28,8 @@
 </section>
 
 <ul class="lista" id="lista" hidden></ul>
+</div>
+<div class="sis-dir">
 
 <section class="vidro atencao-card" id="atencao" hidden>
   <h2>Precisa de você</h2>
@@ -38,6 +43,8 @@
     <div class="parado"><b class="num" id="p-parado">–</b><span>parado</span></div>
   </div>
 </section>
+</div>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>window.HANGAR = { api: "{{ url_for('central.api_sistema') }}", planeta: "{{ url_for('central.planeta', slug='__SLUG__') }}", nasceu: {{ nasceu|tojson }} };</script>

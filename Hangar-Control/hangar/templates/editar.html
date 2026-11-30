@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Hangar · Editar {{ p.nome }}{% endblock %}
+{% block pagina %}pg-coluna{% endblock %}
 {% block conteudo %}
 <a class="voltar" href="{{ url_for('central.planeta', slug=p.slug) }}">‹ {{ p.nome }}</a>
 <h1 class="titulo-planeta">Editar ficha</h1>

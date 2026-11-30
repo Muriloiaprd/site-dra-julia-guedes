@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block titulo %}Hangar · {{ p.nome }}{% endblock %}
 {% set classe = 'critico' if p.halo == 'critico' else ('atencao' if p.halo == 'atencao' else ('ok' if p.estado == 'no ar' else '')) %}
+{% block pagina %}pg-planeta{% endblock %}
 {% block conteudo %}
 <div class="barra-topo">
   <a class="voltar" href="{{ url_for('central.sistema') }}">‹ Sistema</a>
   <a class="botao-vidro" href="{{ url_for('central.editar', slug=p.slug) }}">Editar ficha</a>
 </div>
 
+<div class="planeta-hero">
 <div class="cena-planeta">
   <svg id="cena" viewBox="-160 -105 320 210" role="img" aria-label="{{ p.nome }} com {{ p.recursos|length }} anéis de recurso e {{ p.rotas|length }} luas"></svg>
 </div>
@@ -15,6 +17,8 @@
 <span class="estado-pill {{ classe }}">{{ p.estado }}</span>
 {% if p.status != 'ativo' %}<span class="estado-pill">{{ p.status }}</span>{% endif %}
 {% if p.ultimo_commit_em %}<p class="sub">último commit {{ p.ultimo_commit_em }} · {{ p.commits_7d }} na semana{% if p.pendentes %} · {{ p.pendentes }} {{ 'arquivos' if p.pendentes != 1 else 'arquivo' }} sem commit{% endif %}</p>{% endif %}
+
+</div>
 
 <div class="ficha">
   {% if p.alertas %}

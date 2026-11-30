@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Hangar · {{ titulo_doc }}{% endblock %}
+{% block pagina %}pg-coluna{% endblock %}
 {% block conteudo %}
 <div class="barra-topo">
   <a class="voltar" href="{{ url_for('central.arquivos_planeta', slug=p.slug) }}">‹ {{ p.nome }}</a>

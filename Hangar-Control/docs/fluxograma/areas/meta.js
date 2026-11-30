@@ -3,7 +3,7 @@
 // a cada mudança funcional do Hangar.
 HANGAR_MAPA.meta = {
   atualizado: "30/11/2026",
-  commit: "energia · fase 2 (aba)",
+  commit: "layout de PC",
 
   existe: [
     { existe: false, nome: "Login", detalhe: "Não tem: escuta só em 127.0.0.1 e o iPhone chega só pela tailnet. A proteção é o Origin + CSRF nos formulários e um token na API de cadastro." },
@@ -25,6 +25,7 @@ HANGAR_MAPA.meta = {
   ],
 
   historico: [
+    { data: "30/11/2026", commit: "layout PC", mudanca: "Layout próprio para o navegador do PC: menu lateral, Sistema em duas colunas, ficha com o planeta fixo e seções em colunas, listas em grade. Celular sem mudança." },
     { data: "30/11/2026", commit: "energia 2", mudanca: "Aba Energia (área 11): três botões com folha Agora / Daqui a / Às, contagem com Cancelar, repetições por dia da semana com ligar, pular e apagar, e últimas ações." },
     { data: "30/11/2026", commit: "energia 1", mudanca: "Motor da Energia: desligar, reiniciar e suspender agora ou agendado (uma vez ou repetindo); a agenda avisa 5 min antes e executa na hora; horário perdido não roda atrasado (migração 9)." },
     { data: "30/11/2026", commit: "fase 5", mudanca: "Criar, editar e apagar agentes no modelo Nome, Descrição, Tools (lista que vai sendo montada), Modelo e Corpo, com modelos prontos e prévia exata; agentes vão para o Git; regra no CLAUDE.md da raiz." },
@@ -32,7 +33,7 @@ HANGAR_MAPA.meta = {
     { data: "30/11/2026", commit: "fase 3", mudanca: "Aba Arquivos (área 09): documentos .md e .txt de cada projeto, por pasta, com busca e leitura formatada; só leitura, sem .env nem dependências, sempre dentro da pasta do planeta." },
     { data: "30/11/2026", commit: "fase 2", mudanca: "Pop-up da Composição: cada peça e cada opção abre uma folha com o que é, para que serve no app e o arquivo onde foi achada (migração 8 guarda a fonte)." },
     { data: "30/11/2026", commit: "fase 1", mudanca: "Tela Novo planeta e GET /api/detectar saíram: projeto novo entra só pela API, com a regra escrita no CLAUDE.md da raiz. Barra de baixo com Sistema, Registro e Controle." },
-    { data: "30/11/2026", commit: "energia · fase 2 (aba)", mudanca: "Ficha do planeta reescrita em linguagem clara: composição por área com o que cada peça faz e outras opções; recursos explicados com quanto sobra; luas viram Onde acessar, agrupadas; manual em passos, portas e .env em grupos; registro por dia com etiquetas. Fonte mono saiu da ficha." },
+    { data: "30/11/2026", commit: "layout de PC", mudanca: "Ficha do planeta reescrita em linguagem clara: composição por área com o que cada peça faz e outras opções; recursos explicados com quanto sobra; luas viram Onde acessar, agrupadas; manual em passos, portas e .env em grupos; registro por dia com etiquetas. Fonte mono saiu da ficha." },
     { data: "30/11/2026", commit: "fluxograma", mudanca: "Fluxograma do Hangar criado: 9 áreas (mapa geral, Sistema, Ficha, Cadastro, Registro, Controle, Coletas, Avisos, Bastidores), no mesmo visualizador do mapa do Kactus." },
     { data: "30/11/2026", commit: "f50fbf1", mudanca: "Fase 8: liga com o Windows, backup diário, fontes locais e API de cadastro." },
     { data: "30/11/2026", commit: "3673aaa", mudanca: "Fase 7: avisos no iPhone (Web Push) e resumo semanal." },

@@ -566,3 +566,70 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
   .zoom-saida svg { transition: none; }
   .f-opcoes summary::after { transition: none; }
 }
+
+/* ══ Layout de PC (a partir de 1024 px). No celular nada daqui vale. ══ */
+@media (min-width: 1024px) {
+  body { padding-left: 248px; }
+
+  /* menu fixo na lateral */
+  .nav {
+    left: 0; top: 0; bottom: 0; transform: none; width: 248px; display: flex; flex-direction: column; gap: 4px;
+    border: 0; border-right: 1px solid var(--vidro-borda); border-radius: 0; padding: 28px 16px; background: rgba(10, 8, 30, 0.72);
+  }
+  .nav::before {
+    content: "Hangar"; font: 500 23px var(--f-titulo); color: var(--tinta); padding: 0 12px 24px; letter-spacing: 0.5px;
+    background: linear-gradient(90deg, var(--sol-1), var(--sol-2)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .nav a { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px 14px; min-height: 48px; font-size: 15px; border-radius: 14px; }
+  .nav a:hover { background: rgba(255, 255, 255, 0.05); color: var(--tinta); }
+  .nav a svg { width: 22px; height: 22px; flex: none; }
+
+  .tela { max-width: 1240px; padding: 40px 48px 72px; }
+  .marca { font-size: 30px; }
+  .topo .sub, .tela > .sub { font-size: 14px; }
+  .vidro { padding: 18px 20px; }
+
+  /* Sistema: órbitas à esquerda, placar e alertas à direita */
+  .sis-colunas { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 32px; align-items: start; margin-top: 8px; }
+  .sis-esq .orbital { margin: 0; }
+  .sis-esq .orbital svg { max-height: 78vh; }
+  .sis-dir { position: sticky; top: 32px; display: flex; flex-direction: column; gap: 14px; }
+  .sis-dir .vidro + .vidro { margin-top: 0; }
+  .sis-dir .placar b { font-size: 34px; }
+
+  /* ficha: planeta fixo à esquerda, seções em duas colunas */
+  .pg-planeta { display: grid; grid-template-columns: 360px minmax(0, 1fr); column-gap: 36px; align-items: start; }
+  .pg-planeta > * { grid-column: 1 / -1; }
+  .pg-planeta > .planeta-hero { grid-column: 1; position: sticky; top: 32px; }
+  .pg-planeta > .ficha { grid-column: 2; margin-top: 0; }
+  .titulo-planeta { font-size: 32px; }
+
+  /* blocos em colunas (ficha, documentos, agentes, energia) */
+  .ficha { column-count: 2; column-gap: 16px; }
+  .ficha > * { break-inside: avoid; margin: 0 0 16px; }
+  .ficha .vidro + .vidro { margin-top: 0; }
+  .ficha > .arq-busca, .ficha > .ag-aviso, .ficha > .en-estado, .ficha > .en-botoes, .ficha > .en-nota, .ficha > .flash { column-span: all; }
+  .ficha:has(> form), .ficha:has(> .lista) { column-count: 1; }
+  .ficha:has(> form) { max-width: 820px; }
+  .en-botoes { gap: 16px; }
+  .en-botao { min-height: 140px; font-size: 16px; }
+  .en-icone { width: 64px; height: 64px; }
+  .en-icone svg { width: 30px; height: 30px; }
+
+  /* listas de planetas em grade */
+  .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .lista li + li { margin-top: 0; }
+
+  /* páginas de uma coluna: leitura e formulários */
+  .pg-coluna > * { max-width: 920px; }
+  .formulario { max-width: 820px; }
+  .doc { font-size: 16.5px; padding: 28px 36px 16px; }
+
+  .f-pop-corpo { padding: 14px 28px 24px; }
+}
+
+@media (min-width: 1600px) {
+  .tela { max-width: 1400px; }
+  .ficha { column-count: 3; }
+  .pg-planeta .ficha { column-count: 2; }
+}

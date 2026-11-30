@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="{{ url_for('central.static', filename='css/hangar.css') }}">
 </head>
 <body>
-  <main class="tela">
+  <main class="tela {% block pagina %}{% endblock %}">
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat, m in msgs %}<p class="flash {{ cat }}" role="{{ 'alert' if cat == 'erro' else 'status' }}">{{ m }}</p>{% endfor %}
     {% endwith %}
