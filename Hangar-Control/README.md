@@ -25,6 +25,11 @@ Fluxograma funcional (telas, botões, rotas, coletas, com arquivo:linha): [docs/
   - O agente de um projeto só vale com o Claude aberto na pasta daquele projeto.
 - **Registro:** a linha do tempo de todos os planetas.
 - **Controle:** alertas, avisos no iPhone, regras e coletas.
+- **Energia:** desligar, reiniciar ou suspender o PC.
+  - Pode ser agora (com 30 s para cancelar), agendado (daqui a X min ou às HH:MM) ou repetindo em dias da semana.
+  - 5 minutos antes chega um push no iPhone.
+  - Desligar e reiniciar forçam o fechamento dos programas.
+  - Horário que passar com o PC desligado ou dormindo não roda atrasado.
 
 ## Endereços
 
@@ -65,6 +70,7 @@ tailscale serve --bg --https=8443 --set-path=/central http://127.0.0.1:5055/cent
 | Banco no Neon | 6 h (a cada minuto enquanto não houver chave) |
 | Backup do banco do Hangar em `backups/` (guarda 14) | 1 dia |
 | Resumo semanal no iPhone | domingo a partir das 20h |
+| Energia: aviso 5 min antes e execução dos agendados | a cada 20 s |
 
 Depois de cada coleta, os alertas abrem e fecham sozinhos, e cada alerta novo vira um push (uma vez só).
 
@@ -91,6 +97,7 @@ Campos aceitos: `nome` (obrigatório), `proposito`, `pasta`, `composicao` (lista
 - `hangar/coletores.py`: Git da pasta e "está no ar?" das rotas.
 - `hangar/neon.py`: uso do banco no Neon.
 - `hangar/agentes.py`: aba Agentes (lê e grava os agentes do Claude Code em `<pasta>/.claude/agents/*.md`).
+- `hangar/energia.py`: aba Energia (comandos do Windows, agendados e repetições; os testes nunca desligam o PC).
 - `hangar/arquivos.py`: aba Arquivos (lista os documentos .md/.txt de cada projeto e formata para ler, só dentro da pasta).
 - `hangar/catalogo.py`: o que a ficha explica (peças por área e o que fazem, outras opções, grupos do .env, recursos, endereços e eventos em linguagem clara).
 - `hangar/avisos.py`: push no iPhone e resumo semanal.
