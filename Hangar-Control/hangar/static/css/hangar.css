@@ -159,6 +159,10 @@ a { color: inherit; }
 .lua .seta { margin-left: auto; color: var(--tinta-3); }
 
 .manual { white-space: pre-line; font-size: 13.5px; }
+.sub-h { font: 500 10.5px var(--f-num); letter-spacing: 0.8px; text-transform: uppercase; color: var(--tinta-3); margin: 14px 0 6px; }
+.chip-env { font-size: 11px; color: var(--tinta-2); }
+.pasta-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.pasta-linha form { margin: 0; }
 .missao { display: flex; gap: 10px; align-items: center; font-size: 14px; min-height: 44px; }
 .missao form { margin: 0; display: flex; }
 .missao .caixa {

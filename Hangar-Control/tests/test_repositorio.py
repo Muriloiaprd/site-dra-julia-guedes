@@ -73,3 +73,31 @@ def test_quando_relativo():
     assert repo.quando_relativo("2026-11-28T09:15:00", ref) == "ontem 09:15"
     assert repo.quando_relativo("2026-10-03T10:00:00", ref) == "3 out"
     assert repo.quando_relativo("2025-10-03T10:00:00", ref) == "3 out 2025"
+
+
+def test_varredura_detecta_e_registra(con, tmp_path):
+    pasta = tmp_path / "app"
+    pasta.mkdir()
+    (pasta / "package.json").write_text('{"dependencies": {"next": "^16.1.0", "react": "19.0.0"}, '
+                                        '"scripts": {"dev": "next dev -p 3005"}}', encoding="utf-8")
+    (pasta / ".env").write_text("DATABASE_URL=postgres://segredo\nAUTH_SECRET=nao-mostrar\n", encoding="utf-8")
+    repo.criar_projeto(con, "App", pasta=str(pasta))
+    repo.definir_composicao(con, "app", ["Next.js 16", "Neon"])  # como vem do Novo planeta
+    mudou = repo.aplicar_varredura(con, "app")
+    p = repo.obter(con, "app")
+    assert p["composicao"] == ["Next.js 16", "React 19", "Neon"]
+    assert p["env_nomes"] == ["DATABASE_URL", "AUTH_SECRET"]
+    assert p["portas"] == [3005]
+    assert "segredo" not in str(p) and "nao-mostrar" not in str(p)
+    assert mudou["saiu"] == []
+    # uma peça nova entra e vai para o registro de voo
+    (pasta / "package.json").write_text('{"dependencies": {"next": "^16.1.0", "react": "19.0.0", '
+                                        '"tailwindcss": "^4"}}', encoding="utf-8")
+    mudou = repo.aplicar_varredura(con, "app")
+    assert mudou["entrou"] == ["Tailwind 4"]
+    assert any("composição mudou: +Tailwind 4" in e["texto"] for e in repo.obter(con, "app")["registro"])
+
+
+def test_varredura_sem_pasta(con):
+    repo.criar_projeto(con, "Sem pasta")
+    assert repo.aplicar_varredura(con, "sem-pasta") is None

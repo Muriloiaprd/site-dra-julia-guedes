@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 import unicodedata
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from hangar.orbita import Projeto, Recurso, Rota, para_sistema
 
@@ -259,6 +261,51 @@ def remover_missao(con: sqlite3.Connection, slug: str, missao_id: int) -> None:
         con.execute("DELETE FROM missoes WHERE id = ? AND projeto_id = ?", (missao_id, pid))
 
 
+def aplicar_varredura(con: sqlite3.Connection, slug: str) -> dict | None:
+    """Lê a pasta do projeto e atualiza composição detectada, nomes do .env e portas.
+
+    Devolve o que mudou na composição ({"entrou": [...], "saiu": [...]}) ou None se não há pasta.
+    """
+    from hangar import varredura
+
+    row = con.execute("SELECT id, pasta FROM projetos WHERE slug = ?", (slug,)).fetchone()
+    if row is None:
+        raise ErroCadastro("Planeta não encontrado.")
+    if not row["pasta"] or not Path(row["pasta"]).is_dir():
+        return None
+    pid = row["id"]
+    achadas = varredura.detectar_composicao(row["pasta"])
+    antes = {r["nome"]: r["versao"] for r in con.execute(
+        "SELECT nome, versao FROM composicao WHERE projeto_id = ? AND origem = 'detectada'", (pid,))}
+    depois = dict(achadas)
+    entrou = [f"{n} {v}".strip() for n, v in achadas if antes.get(n) != v]
+    saiu = [n for n in antes if n not in depois]
+    with con:
+        con.execute("DELETE FROM composicao WHERE projeto_id = ? AND origem = 'detectada'", (pid,))
+        for nome, versao in achadas:
+            # a detectada substitui a digitada à mão com o mesmo nome
+            con.execute(
+                "DELETE FROM composicao WHERE projeto_id = ? AND lower(nome) IN (lower(?), lower(?))",
+                (pid, nome, f"{nome} {versao}".strip()),
+            )
+            con.execute("INSERT INTO composicao (projeto_id, nome, versao, origem) VALUES (?, ?, ?, 'detectada')",
+                        (pid, nome, versao))
+        con.execute("UPDATE projetos SET env_nomes = ?, portas = ?, varrido_em = ? WHERE id = ?",
+                    (json.dumps(varredura.nomes_env(row["pasta"])), json.dumps(varredura.portas(row["pasta"])),
+                     agora(), pid))
+        if antes and (entrou or saiu):
+            partes = ([f"+{', '.join(entrou)}"] if entrou else []) + ([f"−{', '.join(saiu)}"] if saiu else [])
+            registrar_evento(con, pid, "composicao", "composição mudou: " + " ".join(partes))
+        elif not antes and achadas:
+            registrar_evento(con, pid, "composicao", f"composição detectada na pasta: {len(achadas)} peças")
+    return {"entrou": entrou, "saiu": saiu}
+
+
+def aplicar_varredura_todos(con: sqlite3.Connection) -> int:
+    slugs = [r["slug"] for r in con.execute("SELECT slug FROM projetos WHERE pasta != ''")]
+    return sum(1 for s in slugs if aplicar_varredura(con, s) is not None)
+
+
 def excluir_projeto(con: sqlite3.Connection, slug: str) -> None:
     with con:
         con.execute("DELETE FROM projetos WHERE slug = ?", (slug,))
@@ -291,7 +338,9 @@ def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool) -> dict:
     rotas = con.execute("SELECT * FROM rotas WHERE projeto_id = ? ORDER BY ordem, id", (pid,)).fetchall()
     recursos = con.execute("SELECT * FROM recursos WHERE projeto_id = ? ORDER BY ordem, id", (pid,)).fetchall()
     d = para_sistema(_projeto_orbital(row, rotas, recursos))
-    d.update({"id": pid, "status": row["status"], "pasta": row["pasta"], "repositorio": row["repositorio"]})
+    d.update({"id": pid, "status": row["status"], "pasta": row["pasta"], "repositorio": row["repositorio"],
+              "env_nomes": json.loads(row["env_nomes"]), "portas": json.loads(row["portas"]),
+              "varrido_em": quando_relativo(row["varrido_em"]) if row["varrido_em"] else None})
     comp = con.execute("SELECT nome, versao, origem FROM composicao WHERE projeto_id = ? ORDER BY origem, nome COLLATE NOCASE",
                        (pid,)).fetchall()
     d["composicao"] = [f"{c['nome']} {c['versao']}".strip() for c in comp]

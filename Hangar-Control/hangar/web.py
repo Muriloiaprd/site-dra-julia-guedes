@@ -92,6 +92,8 @@ def novo():
             composicao = [c for c in form.get("composicao", "").split(",") if c.strip()]
             if composicao:
                 repo.definir_composicao(con, slug, composicao)
+            if form.get("pasta"):
+                repo.aplicar_varredura(con, slug)
             return redirect(url_for("central.sistema", nasceu=slug))
         except repo.ErroCadastro as e:
             flash(str(e), "erro")
@@ -153,6 +155,36 @@ def excluir(slug: str):
     repo.excluir_projeto(conexao(), slug)
     flash(f"{p['nome']} saiu do sistema.", "ok")
     return redirect(url_for("central.sistema"))
+
+
+@bp.post("/planeta/<slug>/varrer")
+def varrer(slug: str):
+    _planeta_ou_404(slug)
+    mudou = repo.aplicar_varredura(conexao(), slug)
+    if mudou is None:
+        flash("A pasta deste planeta não existe ou não foi informada.", "erro")
+    elif mudou["entrou"] or mudou["saiu"]:
+        partes = ([f"entrou {', '.join(mudou['entrou'])}"] if mudou["entrou"] else []) + (
+            [f"saiu {', '.join(mudou['saiu'])}"] if mudou["saiu"] else [])
+        flash("Pasta varrida: " + "; ".join(partes) + ".", "ok")
+    else:
+        flash("Pasta varrida: nada mudou na composição.", "ok")
+    return redirect(url_for("central.planeta", slug=slug))
+
+
+@bp.get("/api/detectar")
+def api_detectar():
+    """Prévia da composição para o Novo planeta. Só pastas dentro da raiz dos projetos."""
+    from hangar import varredura
+
+    raiz = Path(current_app.config["HANGAR_RAIZ"]).resolve()
+    try:
+        pasta = Path(request.args.get("pasta", "")).resolve()
+    except OSError:
+        abort(400)
+    if not pasta.is_relative_to(raiz) or not pasta.is_dir():
+        return jsonify({"composicao": [], "ok": False})
+    return jsonify({"ok": True, "composicao": [f"{n} {v}".strip() for n, v in varredura.detectar_composicao(pasta)]})
 
 
 @bp.post("/planeta/<slug>/missoes")

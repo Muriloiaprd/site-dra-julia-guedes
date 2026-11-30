@@ -69,7 +69,23 @@
   <section class="vidro">
     <h2>Manual de voo · como roda hoje</h2>
     <p class="manual" style="margin:0">{{ p.manual or 'Ainda não escrito.' }}</p>
-    {% if p.pasta %}<p class="url num" style="margin:8px 0 0">{{ p.pasta }}</p>{% endif %}
+    {% if p.portas %}
+    <h3 class="sub-h">Portas declaradas</h3>
+    <div class="chips">{% for porta in p.portas %}<span class="chip">:{{ porta }}</span>{% endfor %}</div>
+    {% endif %}
+    {% if p.env_nomes %}
+    <h3 class="sub-h">Variáveis do .env · só os nomes</h3>
+    <div class="chips">{% for n in p.env_nomes %}<span class="chip chip-env">{{ n }}</span>{% endfor %}</div>
+    {% endif %}
+    {% if p.pasta %}
+    <div class="pasta-linha">
+      <span class="url num">{{ p.pasta }}{% if p.varrido_em %} · varrida {{ p.varrido_em }}{% endif %}</span>
+      <form method="post" action="{{ url_for('central.varrer', slug=p.slug) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="botao-vidro" type="submit">Varrer pasta</button>
+      </form>
+    </div>
+    {% endif %}
   </section>
 
   <section class="vidro" id="missoes">

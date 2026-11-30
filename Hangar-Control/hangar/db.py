@@ -77,6 +77,12 @@ MIGRACOES: list[str] = [
     );
     CREATE INDEX eventos_projeto_quando ON eventos (projeto_id, quando DESC);
     """,
+    # 2: varredura da pasta (Fase 3)
+    """
+    ALTER TABLE projetos ADD COLUMN env_nomes TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE projetos ADD COLUMN portas TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE projetos ADD COLUMN varrido_em TEXT;
+    """,
 ]
 
 

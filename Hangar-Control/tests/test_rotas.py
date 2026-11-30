@@ -109,3 +109,21 @@ def test_formatos():
     assert fmt_bytes(1024**3) == "1 GB"
     assert fmt_bytes(1.5 * 1024**3) == "1,5 GB"
     assert fmt_medida(48.5, "h") == "48,5 h"
+
+
+def test_api_detectar_so_dentro_da_raiz(cliente, app, tmp_path):
+    pasta = tmp_path / "proj"
+    pasta.mkdir()
+    (pasta / "requirements.txt").write_text("fastapi>=0.110\n", encoding="utf-8")
+    r = cliente.get("/central/api/detectar", query_string={"pasta": str(pasta)}).get_json()
+    assert r == {"ok": True, "composicao": ["FastAPI 0.110"]}
+    fora = cliente.get("/central/api/detectar", query_string={"pasta": r"C:\Windows"}).get_json()
+    assert fora["ok"] is False
+
+
+def test_botao_varrer(cliente, tmp_path):
+    pasta = tmp_path / "Kactus"
+    pasta.mkdir(exist_ok=True)
+    (pasta / "requirements.txt").write_text("flask==3\n", encoding="utf-8")
+    r = cliente.post("/central/planeta/kactus/varrer", follow_redirects=True)
+    assert "Pasta varrida" in r.get_data(as_text=True)

@@ -92,7 +92,10 @@ def criar_app(config: dict | None = None) -> Flask:
     if app.config["HANGAR_SEMEAR"]:
         con = db.conectar(app.config["HANGAR_DB"])
         try:
-            seed.semear(con, Path(app.config["HANGAR_RAIZ"]))
+            if seed.semear(con, Path(app.config["HANGAR_RAIZ"])):
+                from hangar import repositorio
+
+                repositorio.aplicar_varredura_todos(con)
         finally:
             con.close()
 
