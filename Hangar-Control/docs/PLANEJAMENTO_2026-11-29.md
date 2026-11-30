@@ -9,6 +9,7 @@
 > - Regra ajustada na Fase 2: só rota de **produção** (internet) "cai" e gera alerta. Serviço do PC (iPhone/local) desligado aparece como "desligado", sem alerta, e a órbita interna passa a ser "no ar agora".
 > - Fase 3 feita: varredura da pasta. Composição detectada (framework e banco primeiro, com versão), nomes das variáveis do .env (nunca os valores) e portas declaradas. Botão "Varrer pasta" e prévia da composição no Novo planeta.
 > - Fase 4 feita: coletas de Git (commits da semana, último commit, arquivos pendentes, commits novos no registro de voo) e de rotas (produção cai só depois de 2 falhas; serviço do PC liga/desliga na hora). Agenda em segundo plano no servir.py (rotas a cada 5 min, Git e varredura a cada 1 h), botão "Coletar agora" e tela Registro de voo geral.
+> - 2026-11-29: o Dunilo.GG foi apagado de vez a pedido do dono (pasta Site Draft Lol). Saiu do Hangar e da carga inicial, e o item 2 das melhorias (segunda API key do Neon) deixa de existir.
 > - Próximo: Fase 5 (Neon) precisa de uma API key do Neon no `.env`.
 > - Pendente: as fontes ainda vêm do Google Fonts (falta autorização para baixar).
 

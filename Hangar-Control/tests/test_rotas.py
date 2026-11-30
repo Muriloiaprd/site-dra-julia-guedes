@@ -16,10 +16,10 @@ def test_paginas_principais(cliente):
     assert cliente.get("/central/em-breve/controle").status_code == 200
 
 
-def test_semeia_os_quatro_projetos_sem_numeros_inventados(cliente):
+def test_semeia_os_projetos_sem_numeros_inventados(cliente):
     dados = cliente.get("/central/api/sistema").get_json()
     assert dados["demonstracao"] is False
-    assert {p["slug"] for p in dados["planetas"]} == {"kactus", "mago-das-financas", "dunilo-gg", "site-dra-julia"}
+    assert {p["slug"] for p in dados["planetas"]} == {"kactus", "mago-das-financas", "site-dra-julia"}
     for p in dados["planetas"]:
         assert p["recursos"] == []
         assert all(r["ok"] is None for r in p["rotas"])

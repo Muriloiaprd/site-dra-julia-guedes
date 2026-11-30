@@ -1,4 +1,4 @@
-"""Primeira carga: os 4 projetos que já existem em C:\\Cloude Code.
+"""Primeira carga: os projetos que já existem em C:\\Cloude Code.
 
 Só informação de cadastro (o que é, com o que foi feito, onde acessa). Números de
 banco, commits e se está no ar vêm das coletas (Fases 4 e 5), nunca inventados.
@@ -54,24 +54,6 @@ PROJETOS = [
             {"nome": "Local", "url": "http://127.0.0.1:5000", "tipo": "local", "monitorar": False},
         ],
         "missoes": [],
-    },
-    {
-        "nome": "Dunilo.GG",
-        "cor": "#9B5CF6",
-        "proposito": "Simulador de pick e ban de League of Legends, com jogadores e partidas",
-        "pasta": "Site Draft Lol",
-        "manual": (
-            "npm run dev em :3000 (dev:hmg = staging, dev:prod em :3001).\n"
-            "Produção na Vercel; banco Postgres pelo Prisma, em outra conta Neon."
-        ),
-        "composicao": ["Next.js", "React", "Prisma", "Tailwind"],
-        "rotas": [
-            {"nome": "Local", "url": "http://localhost:3000", "tipo": "local", "monitorar": False},
-        ],
-        "missoes": [
-            "Cadastrar a URL de produção da Vercel como rota",
-            "Atualizar a seção Deploy do README",
-        ],
     },
     {
         "nome": "Site Dra. Julia",
