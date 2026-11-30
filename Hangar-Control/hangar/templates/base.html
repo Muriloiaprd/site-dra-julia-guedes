@@ -29,6 +29,8 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-20 12 12)"/></svg>Sistema</a>
     <a href="{{ url_for('central.arquivos') }}" {% if aba == 'arquivos' %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>Arquivos</a>
+    <a href="{{ url_for('central.agentes') }}" {% if aba == 'agentes' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5"/></svg>Agentes</a>
     <a href="{{ url_for('central.registro') }}" {% if aba == 'registro' %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4v16M6 7h11M6 12h8M6 17h11"/></svg>Registro</a>
     <a href="{{ url_for('central.controle') }}" {% if aba == 'controle' %}aria-current="page"{% endif %}>

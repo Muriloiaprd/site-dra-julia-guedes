@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Agentes{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1 class="marca">Agentes</h1>
+    <p class="sub">Os ajudantes do Claude Code de cada projeto.</p>
+  </div>
+</header>
+
+<div class="ficha">
+  <section class="vidro">
+    <h2>O que é um agente</h2>
+    <p class="ag-texto">Um ajudante do Claude com uma tarefa só: revisar código, testar, montar a pauta. Cada um tem <b>nome</b>, <b>descrição</b> (quando usar), <b>tools</b> (o que pode fazer), <b>modelo</b> de IA e um <b>passo a passo</b>.</p>
+    <p class="ag-texto">Para chamar, peça ao Claude: <span class="ag-exemplo">use o agente editor-de-pauta</span>. Ele também chama sozinho quando o pedido combina com a descrição.</p>
+    <p class="f-nota" style="margin:10px 0 0">Os de <b>Todos os projetos</b> valem em qualquer sessão. Os de um projeto valem quando o Claude é aberto na pasta daquele projeto.</p>
+  </section>
+
+  <ul class="lista arq-lista">
+    {% for e in escopos %}
+    <li><a class="vidro" href="{{ url_for('central.agentes_escopo', slug=e.slug) }}">
+      <span class="esfera" style="--c: {{ e.cor }}" aria-hidden="true"></span>
+      <span class="arq-info">
+        <span class="nome">{{ e.nome }}</span>
+        <span class="linha2">{% if not e.pasta %}sem pasta cadastrada{% elif e.agentes %}{{ e.agentes|length }} {{ 'agente' if e.agentes|length == 1 else 'agentes' }}: {{ e.agentes|map(attribute='nome')|join(', ') }}{% else %}nenhum agente ainda{% endif %}</span>
+      </span>
+      <span class="f-lua-seta" aria-hidden="true">›</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

@@ -401,3 +401,51 @@ def arquivo_ver(slug: str):
     html = docs.renderizar(texto, rel, url_for("central.arquivo_ver", slug=slug))
     return render_template("arquivo_ver.html", aba="arquivos", p=p, caminho=rel, mudou=mudou, html=html,
                            titulo_doc=docs.titulo(texto, alvo.name))
+
+
+# ── aba Agentes: agentes do Claude Code de cada projeto (o arquivo é a verdade) ──
+
+
+def _escopo_agentes(slug: str) -> dict:
+    """'todos' = raiz do monorepo (vale em todos os projetos); senão a pasta do planeta."""
+    if slug == "todos":
+        return {"slug": "todos", "nome": "Todos os projetos", "cor": "#ffb547", "pasta": current_app.config["HANGAR_RAIZ"],
+                "projeto_id": None}
+    linha = conexao().execute("SELECT id, slug, nome, cor, pasta FROM projetos WHERE slug = ?", (slug,)).fetchone()
+    if linha is None:
+        abort(404)
+    return {"slug": linha["slug"], "nome": linha["nome"], "cor": linha["cor"], "pasta": linha["pasta"], "projeto_id": linha["id"]}
+
+
+@bp.get("/agentes")
+def agentes():
+    from hangar import agentes as ag
+
+    escopos = [_escopo_agentes("todos")] + [_escopo_agentes(p["slug"]) for p in _planetas_com_pasta()]
+    for e in escopos:
+        e["agentes"] = ag.listar(e["pasta"]) if e["pasta"] else []
+    return render_template("agentes.html", aba="agentes", escopos=escopos)
+
+
+@bp.get("/agentes/<slug>")
+def agentes_escopo(slug: str):
+    from hangar import agentes as ag
+
+    e = _escopo_agentes(slug)
+    lista = ag.listar(e["pasta"]) if e["pasta"] else []
+    return render_template("agentes_escopo.html", aba="agentes", e=e, agentes=lista,
+                           pasta_agentes=str(ag.pasta_agentes(e["pasta"])) if e["pasta"] else "")
+
+
+@bp.get("/agentes/<slug>/ver")
+def agente_ver(slug: str):
+    from hangar import agentes as ag
+    from hangar import arquivos as docs
+
+    e = _escopo_agentes(slug)
+    alvo = ag.localizar(e["pasta"], request.args.get("arquivo", "")) if e["pasta"] else None
+    if alvo is None:
+        abort(404)
+    a = ag.ler(alvo, ag.pasta_agentes(e["pasta"]).resolve())
+    return render_template("agente_ver.html", aba="agentes", e=e, a=a, ferramentas=dict(ag.FERRAMENTAS),
+                           corpo_html=docs.renderizar(a["corpo"], "agente.md", url_for("central.agente_ver", slug=slug)))

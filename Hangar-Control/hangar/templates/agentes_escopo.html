@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Agentes de {{ e.nome }}{% endblock %}
+{% block conteudo %}
+<div class="barra-topo">
+  <a class="voltar" href="{{ url_for('central.agentes') }}">‹ Agentes</a>
+</div>
+<h1 class="titulo-planeta">{{ e.nome }}</h1>
+<p class="sub">{{ agentes|length }} {{ 'agente' if agentes|length == 1 else 'agentes' }}{% if pasta_agentes %} · {{ pasta_agentes }}{% endif %}</p>
+
+<div class="ficha">
+  <p class="ag-aviso">
+    {% if e.slug == 'todos' %}Valem em qualquer sessão do Claude aberta em {{ e.pasta }} ou numa pasta dentro dela.
+    {% else %}Valem quando o Claude é aberto em {{ e.pasta or 'na pasta do projeto' }} (ou numa pasta dentro dela). Aberto na raiz do monorepo, ele não vê estes agentes: para valer sempre, crie em Todos os projetos.{% endif %}
+  </p>
+
+  {% for a in agentes %}
+  <a class="vidro ag-card" href="{{ url_for('central.agente_ver', slug=e.slug, arquivo=a.arquivo) }}">
+    <div class="ag-card-topo"><span class="ag-nome">{{ a.nome }}</span><span class="ag-modelo">{{ a.modelo_rotulo }}</span></div>
+    {% if a.erro %}<p class="ag-erro">Atenção: {{ a.erro }}</p>{% endif %}
+    {% if a.descricao %}<p class="ag-desc">{{ a.descricao }}</p>{% endif %}
+    <div class="f-env-nomes">{% for t in a.tools %}<span>{{ t }}</span>{% else %}<span>todas as tools</span>{% endfor %}</div>
+  </a>
+  {% else %}
+  <section class="vidro">
+    <p class="vazio-linha">{{ 'Este planeta não tem pasta cadastrada.' if not e.pasta else 'Nenhum agente aqui ainda.' }}</p>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -205,7 +205,7 @@ LUAS = [
 
 # tipo do evento -> rótulo; prefixos do texto que viram rótulo próprio
 EVENTOS = {"commit": "Commit", "ficha": "Ficha editada", "status": "Status", "composicao": "Composição",
-           "rota": "Endereço", "recurso": "Banco", "alerta": "Alerta", "missao": "Missão", "cadastro": "Cadastro"}
+           "rota": "Endereço", "recurso": "Banco", "alerta": "Alerta", "missao": "Missão", "cadastro": "Cadastro", "agente": "Agente"}
 _PREFIXOS = [("commit: ", None), ("ficha editada: ", None), ("alerta: ", None), ("resolvido: ", "Alerta resolvido"),
              ("composição mudou: ", None), ("composição detectada na pasta: ", "Composição detectada"),
              ("missão cumprida: ", "Missão cumprida"), ("status: ", None)]

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Agente {{ a.nome }}{% endblock %}
+{% block conteudo %}
+<div class="barra-topo">
+  <a class="voltar" href="{{ url_for('central.agentes_escopo', slug=e.slug) }}">‹ {{ e.nome }}</a>
+</div>
+<h1 class="titulo-planeta">{{ a.nome }}</h1>
+<span class="estado-pill">{{ a.modelo_rotulo }}</span>
+
+<div class="ficha">
+  {% if a.erro %}<p class="flash erro">Atenção: {{ a.erro }}</p>{% endif %}
+
+  <section class="vidro">
+    <h2>Descrição</h2>
+    <p style="margin:0">{{ a.descricao or 'Sem descrição: o Claude não sabe quando usar este agente.' }}</p>
+  </section>
+
+  <section class="vidro">
+    <h2>Tools</h2>
+    {% for t in a.tools %}
+    <div class="f-linha"><span>{{ t }}</span><span class="ag-tool-faz">{{ ferramentas.get(t, 'tool extra') }}</span></div>
+    {% else %}
+    <p class="vazio-linha">Nenhuma escolhida: o agente pode usar todas as tools da sessão.</p>
+    {% endfor %}
+  </section>
+
+  <section class="vidro">
+    <h2>Modelo</h2>
+    <p style="margin:0">{{ a.modelo_rotulo }}{% if a.modelo == 'inherit' %}: usa o mesmo modelo da conversa que chamou.{% elif not a.modelo %}: o Claude Code escolhe.{% endif %}</p>
+  </section>
+
+  <section class="vidro">
+    <h2>Corpo</h2>
+    {% if a.passos %}
+    <h3 class="f-sub primeiro">O que faz</h3>
+    <p class="ag-texto">{{ a.o_que_faz }}</p>
+    <h3 class="f-sub">Passo a passo</h3>
+    <ol class="f-passos">{% for p in a.passos %}<li>{{ p }}</li>{% endfor %}</ol>
+    {% else %}
+    <div class="doc ag-corpo">{{ corpo_html|safe }}</div>
+    {% endif %}
+  </section>
+
+  {% if a.extras %}
+  <section class="vidro">
+    <h2>Outros campos do arquivo</h2>
+    {% for k, v in a.extras.items() %}<div class="f-linha"><span>{{ k }}</span><b>{{ v }}</b></div>{% endfor %}
+    <p class="f-nota" style="margin:8px 0 0">O Hangar mantém estes campos quando o agente é salvo.</p>
+  </section>
+  {% endif %}
+
+  <p class="arq-caminho"><span>{{ a.caminho }}</span></p>
+</div>
+{% endblock %}

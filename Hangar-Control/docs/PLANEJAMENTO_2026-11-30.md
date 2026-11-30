@@ -6,6 +6,7 @@
 > - Fase 1 feita: Novo planeta e /api/detectar saíram; regra no `C:\Cloude Code\CLAUDE.md`. O Sistema não tinha tela vazia (a carga inicial sempre preenche), então nada mudou lá.
 > - Fase 2 feita: pop-up de cada peça e de cada opção, com texto do catálogo e o arquivo onde a peça foi achada (migração 8).
 > - Fase 3 feita: aba Arquivos (lista, documentos por pasta com busca, leitura formatada com mistune).
+> - Fase 4 feita: aba Agentes (listar e ver). Conferido na documentação do Claude Code: os agentes são procurados subindo da pasta da sessão até a raiz do repositório, então os de um projeto só valem com o Claude aberto na pasta dele; a tela avisa.
 
 ## Contexto
 Você quer quatro coisas no Hangar Control:
