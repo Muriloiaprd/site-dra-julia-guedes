@@ -10,7 +10,8 @@ def test_agrupa_por_area_na_ordem_e_desconhecida_vai_para_outras():
     ])
     assert [g["area"] for g in grupos] == ["tela", "servidor", "banco", "outras"]
     react = grupos[0]["itens"][0]
-    assert react == {"nome": "React", "versao": "18", "faz": "monta as telas em componentes"}
+    assert react["faz"] == "monta as telas em componentes" and react["versao"] == "18"
+    assert react["sobre"] and react["uso"]
     assert grupos[-1]["itens"][0]["faz"] == ""
 
 
@@ -38,3 +39,11 @@ def test_textos_claros_de_recurso_e_evento():
     assert catalogo.evento_claro("commit", "commit: feat: x") == ("Commit", "feat: x")
     assert catalogo.evento_claro("alerta", "resolvido: caiu") == ("Alerta resolvido", "caiu")
     assert catalogo.evento_claro("cadastro", "planeta registrado no Hangar") == ("Cadastro", "planeta registrado no Hangar")
+
+
+def test_toda_peca_e_toda_opcao_tem_descricao_para_o_pop_up():
+    nomes = list(catalogo.PECAS) + [n.lower() for lista in catalogo.OPCOES.values() for n, _ in lista]
+    nomes += [n.lower() for n, _ in catalogo.OPCOES_HOSPEDAGEM]
+    faltam = [n for n in nomes if not all(catalogo.descricao(n))]
+    assert faltam == []
+    assert catalogo.descricao("coisa desconhecida") == ("", "")

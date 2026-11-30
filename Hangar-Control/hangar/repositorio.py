@@ -274,7 +274,8 @@ def aplicar_varredura(con: sqlite3.Connection, slug: str) -> dict | None:
     if not row["pasta"] or not Path(row["pasta"]).is_dir():
         return None
     pid = row["id"]
-    achadas = varredura.detectar_composicao(row["pasta"])
+    com_fonte = varredura.detectar_composicao_com_fonte(row["pasta"])
+    achadas = [(n, v) for n, v, _ in com_fonte]
     antes = {r["nome"]: r["versao"] for r in con.execute(
         "SELECT nome, versao FROM composicao WHERE projeto_id = ? AND origem = 'detectada'", (pid,))}
     depois = dict(achadas)
@@ -282,14 +283,14 @@ def aplicar_varredura(con: sqlite3.Connection, slug: str) -> dict | None:
     saiu = [n for n in antes if n not in depois]
     with con:
         con.execute("DELETE FROM composicao WHERE projeto_id = ? AND origem = 'detectada'", (pid,))
-        for nome, versao in achadas:
+        for nome, versao, fonte in com_fonte:
             # a detectada substitui a digitada à mão com o mesmo nome
             con.execute(
                 "DELETE FROM composicao WHERE projeto_id = ? AND lower(nome) IN (lower(?), lower(?))",
                 (pid, nome, f"{nome} {versao}".strip()),
             )
-            con.execute("INSERT INTO composicao (projeto_id, nome, versao, origem) VALUES (?, ?, ?, 'detectada')",
-                        (pid, nome, versao))
+            con.execute("INSERT INTO composicao (projeto_id, nome, versao, origem, fonte) VALUES (?, ?, ?, 'detectada', ?)",
+                        (pid, nome, versao, fonte))
         con.execute("UPDATE projetos SET env_nomes = ?, portas = ?, varrido_em = ? WHERE id = ?",
                     (json.dumps(varredura.nomes_env(row["pasta"])), json.dumps(varredura.portas(row["pasta"])),
                      agora(), pid))
@@ -440,7 +441,7 @@ def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool, regras: R
               "varrido_em": quando_relativo(row["varrido_em"]) if row["varrido_em"] else None,
               "ultimo_commit_em": quando_relativo(row["ultimo_commit_em"]) if row["ultimo_commit_em"] else None,
               "dias_sem_commit": row["dias_sem_commit"], "pendentes": row["pendentes"]})
-    comp = con.execute("SELECT nome, versao, origem FROM composicao WHERE projeto_id = ? ORDER BY origem, id",
+    comp = con.execute("SELECT nome, versao, origem, fonte FROM composicao WHERE projeto_id = ? ORDER BY origem, id",
                        (pid,)).fetchall()
     d["composicao"] = [f"{c['nome']} {c['versao']}".strip() for c in comp]
     if completo:
@@ -464,7 +465,8 @@ def _ficha_clara(con: sqlite3.Connection, d: dict, comp: list[sqlite3.Row], rota
     """O que a ficha mostra em linguagem clara: peças por área, recursos explicados, endereços e registro por dia."""
     from hangar import catalogo
 
-    grupos = catalogo.agrupar([{"nome": c["nome"], "versao": c["versao"]} for c in comp])
+    grupos = catalogo.agrupar([{"nome": c["nome"], "versao": c["versao"], "fonte": c["fonte"], "origem": c["origem"]}
+                               for c in comp])
     tem_servidor = any(g["area"] == "servidor" for g in grupos)
     tem_producao = any(r["tipo"] == "producao" for r in rotas)
     d["composicao_grupos"] = grupos

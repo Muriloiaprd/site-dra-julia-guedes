@@ -142,9 +142,17 @@ def agrupar(itens: list[dict]) -> list[dict]:
     grupos: dict[str, list[dict]] = {}
     for it in itens:
         area, faz = peca(it["nome"])
-        grupos.setdefault(area, []).append({"nome": it["nome"], "versao": it.get("versao") or "", "faz": faz})
+        sobre, uso = descricao(it["nome"])
+        grupos.setdefault(area, []).append({"nome": it["nome"], "versao": it.get("versao") or "", "faz": faz,
+                                            "sobre": sobre, "uso": uso, "fonte": it.get("fonte") or "",
+                                            "origem": it.get("origem") or ""})
     return [{"area": a, "rotulo": _ROTULO[a], "explica": _EXPLICA[a], "itens": grupos[a]}
             for a in sorted(grupos, key=_ORDEM.__getitem__)]
+
+
+def _opcao(nome: str, faz: str) -> dict:
+    sobre, uso = descricao(nome)
+    return {"nome": nome, "faz": faz, "sobre": sobre, "uso": uso}
 
 
 def outras_opcoes(grupos: list[dict], sem_internet: bool) -> list[dict]:
@@ -155,11 +163,11 @@ def outras_opcoes(grupos: list[dict], sem_internet: bool) -> list[dict]:
     usadas = {it["nome"].lower() for g in grupos for it in g["itens"]}
     saida = []
     for g in grupos:
-        opcoes = [{"nome": n, "faz": f} for n, f in OPCOES.get(g["area"], []) if n.lower() not in usadas]
+        opcoes = [_opcao(n, f) for n, f in OPCOES.get(g["area"], []) if n.lower() not in usadas]
         if opcoes:
             saida.append({"area": g["area"], "rotulo": g["rotulo"], "opcoes": opcoes})
     if sem_internet:
-        saida.append({"area": "hospedagem", "rotulo": "Onde publicar", "opcoes": [{"nome": n, "faz": f} for n, f in OPCOES_HOSPEDAGEM]})
+        saida.append({"area": "hospedagem", "rotulo": "Onde publicar", "opcoes": [_opcao(n, f) for n, f in OPCOES_HOSPEDAGEM]})
     return saida
 
 
@@ -210,3 +218,135 @@ def evento_claro(tipo: str, texto: str) -> tuple[str, str]:
         if texto.startswith(prefixo):
             return outro or rotulo, texto[len(prefixo):]
     return rotulo, texto
+
+
+# nome em minúsculas -> (o que é, para que serve no app). Vale para as peças e para as outras opções.
+DESCRICOES: dict[str, tuple[str, str]] = {
+    # telas
+    "next.js": ("Framework em cima do React que já traz páginas, rotas, servidor e otimização de imagens.",
+                "Organiza as telas do app em páginas e entrega cada uma pronta e rápida para o navegador."),
+    "react": ("Biblioteca da Meta para montar telas com componentes reaproveitáveis, como blocos de montar.",
+              "Desenha as telas e atualiza só o pedaço que mudou quando chega um dado novo."),
+    "vue": ("Framework de telas reativas, conhecido por ser fácil de aprender.",
+            "Monta as telas e mantém o que aparece sincronizado com os dados."),
+    "svelte": ("Ferramenta de telas que transforma os componentes em JavaScript enxuto na hora de compilar.",
+               "Deixa as telas leves e rápidas, com menos código para escrever."),
+    "sveltekit": ("O Svelte com rotas, servidor e build prontos, parecido com o que o Next.js faz para o React.",
+                  "Cuida das páginas, das rotas e da parte de servidor do app."),
+    "astro": ("Gerador de sites que manda quase nenhum JavaScript para o navegador.",
+              "Faz páginas de conteúdo abrirem muito rápido, com interatividade só onde precisa."),
+    "tailwind": ("Biblioteca de estilos com classes prontas (cores, espaços, tamanhos) usadas direto no HTML.",
+                 "Dá o visual das telas sem precisar escrever arquivos de CSS soltos."),
+    "bootstrap": ("Kit clássico de estilos e componentes prontos: botões, grades, formulários, menus.",
+                  "Dá um visual organizado às telas com pouco trabalho."),
+    "typescript": ("JavaScript com tipos: o editor avisa quando um dado está no formato errado.",
+                   "Pega erros antes de o app rodar e deixa o código mais fácil de mexer."),
+    "javascript": ("A linguagem que roda dentro de todo navegador.",
+                   "Deixa a página interativa: cliques, menus, formulários, animações."),
+    "html": ("A linguagem que descreve a estrutura da página: títulos, textos, imagens, links.",
+             "É o esqueleto de cada página do site."),
+    "css": ("A linguagem dos estilos: cores, fontes, espaços e layout.",
+            "Define a aparência do site no celular e no computador."),
+    "svg": ("Formato de desenho vetorial, feito de formas e linhas, que não perde qualidade no zoom.",
+            "Desenha ícones, gráficos e animações nítidas em qualquer tela."),
+    "vite": ("Ferramenta que compila e serve o frontend durante o desenvolvimento, muito rápida.",
+             "Junta os arquivos das telas e recarrega na hora quando o código muda."),
+    "recharts": ("Biblioteca de gráficos feita para React.",
+                 "Mostra os números do app em gráficos de linha, barras e área."),
+    "leaflet": ("Biblioteca de mapas interativos, leve e de código aberto.",
+                "Mostra mapas com zoom e desenha rotas e pontos em cima deles."),
+    "three.js": ("Biblioteca de 3D para o navegador, usando a placa de vídeo.",
+                 "Desenha cenas e objetos em 3D dentro da página."),
+    "htmx": ("Biblioteca pequena que deixa o HTML buscar pedaços de página no servidor sozinho.",
+             "Daria telas dinâmicas mantendo tudo no servidor Python, sem React."),
+    # servidor
+    "flask": ("Microframework web em Python: pequeno, simples e flexível.",
+              "Recebe os pedidos do navegador, roda as regras do app e devolve as páginas."),
+    "fastapi": ("Framework Python para APIs, rápido e com documentação gerada sozinha.",
+                "Entrega os dados do app para as telas e confere tudo o que chega."),
+    "django": ("Framework Python completo: banco, login, formulários e painel de administração prontos.",
+               "Dá a estrutura inteira do servidor sem montar peça por peça."),
+    "express": ("O framework web mais usado no Node.js, minimalista.",
+                "Recebe os pedidos e responde com páginas ou dados."),
+    "waitress": ("Servidor de produção para apps Python, que funciona bem no Windows.",
+                 "Mantém o app no ar de forma estável, atendendo vários pedidos ao mesmo tempo."),
+    "uvicorn": ("Servidor rápido para apps Python modernos (assíncronos), como o FastAPI.",
+                "Deixa a API do app no ar, ouvindo uma porta do PC."),
+    "streamlit": ("Ferramenta para criar painéis de dados em Python sem desenhar telas.",
+                  "Transforma contas e tabelas num painel interativo."),
+    "pandas": ("Biblioteca Python para tabelas de dados, parecida com uma planilha programável.",
+               "Faz contas, filtros e resumos em cima de muitos dados."),
+    "hono": ("Framework web pequeno e rápido em TypeScript, que roda em vários lugares.",
+             "Faria o papel do servidor com pouco código e boa velocidade."),
+    # banco
+    "neon": ("Postgres na nuvem que separa o banco em branches, como cópias do Git.",
+             "Guarda os dados do app na nuvem e permite criar cópias para testar sem medo."),
+    "neon postgres": ("Postgres na nuvem que separa o banco em branches, como cópias do Git.",
+                      "Guarda os dados do app na nuvem e permite criar cópias para testar sem medo."),
+    "sqlite": ("Banco de dados inteiro dentro de um único arquivo, sem servidor.",
+               "Guarda os dados no próprio PC, sem depender de internet."),
+    "sqlalchemy": ("Biblioteca Python para conversar com o banco usando objetos em vez de SQL puro (um ORM).",
+                   "Lê e grava os dados do app com segurança e menos código repetido."),
+    "alembic": ("Ferramenta de migrações do banco para o SQLAlchemy.",
+                "Muda a estrutura das tabelas passo a passo, sem perder dados."),
+    "psycopg": ("O conector entre Python e Postgres, na versão 3 (a mais nova).",
+                "Abre a conexão com o banco e manda as consultas."),
+    "psycopg2": ("O conector clássico entre Python e Postgres, na versão 2.",
+                 "Abre a conexão com o banco e manda as consultas."),
+    "node-postgres": ("O conector entre Node.js e Postgres.",
+                      "Abre a conexão com o banco e manda as consultas."),
+    "prisma": ("ORM para TypeScript: descreve as tabelas num arquivo e gera o código de acesso.",
+               "Lê e grava os dados com o editor avisando erros de digitação."),
+    "drizzle": ("ORM leve para TypeScript, próximo do SQL.",
+                "Lê e grava os dados com tipos e pouca mágica escondida."),
+    "supabase": ("Plataforma com Postgres, login de usuários, arquivos e tempo real prontos.",
+                 "Daria banco e login juntos, sem montar cada parte."),
+    "turso": ("SQLite na nuvem, com cópias espalhadas perto de quem usa.",
+              "Daria a simplicidade do SQLite com acesso de qualquer lugar."),
+    "redis": ("Banco em memória, muito rápido, usado como cache e fila.",
+              "Guardaria respostas prontas e tarefas na fila para o app ficar mais rápido."),
+    # IA
+    "claude api": ("A API da Anthropic para usar os modelos Claude dentro de um app.",
+                   "Gera textos, análises e conversas com IA a partir dos dados do app."),
+    "gemini api": ("A API do Google para usar os modelos Gemini dentro de um app.",
+                   "Gera textos e análises com IA a partir dos dados do app."),
+    "ollama": ("Ferramenta para rodar modelos de IA abertos no próprio computador.",
+               "Usaria IA sem mandar dados para fora e sem custo por uso."),
+    # avisos
+    "web push": ("Padrão da web para mandar notificações ao celular ou computador, mesmo com o app fechado.",
+                 "Avisa você no iPhone quando algo acontece no app."),
+    "ntfy": ("Serviço de notificações simples: o app manda uma mensagem para um link e o celular recebe.",
+             "Seria um jeito rápido de mandar avisos, sem configurar chaves."),
+    "bot do telegram": ("Um robô dentro do Telegram que o app controla.",
+                        "Mandaria avisos e responderia comandos pelo chat."),
+    "resend": ("Serviço para enviar e-mails a partir do código.",
+               "Mandaria e-mails de aviso, resumo ou confirmação."),
+    # mídia
+    "remotion": ("Ferramenta para criar vídeos escrevendo componentes React.",
+                 "Gera vídeos (como explicativos e stories) a partir de código e dados."),
+    "pillow": ("Biblioteca Python para criar e editar imagens.",
+               "Monta imagens, recorta, escreve texto e salva em PNG ou JPG."),
+    "ffmpeg": ("O canivete suíço de vídeo e áudio, usado por linha de comando.",
+               "Cortaria, juntaria e converteria vídeos e áudios."),
+    # PC
+    "pystray": ("Biblioteca Python que coloca um ícone na bandeja do Windows, ao lado do relógio.",
+                "Liga, desliga e mostra o estado do app com um clique no ícone."),
+    "electron": ("Framework para fazer apps de desktop com HTML, CSS e JavaScript.",
+                 "Transforma as telas web num programa instalável no PC."),
+    "tauri": ("Framework para apps de desktop bem leves, usando o navegador do próprio sistema.",
+              "Faria um programa instalável muito menor que o Electron."),
+    # onde publicar
+    "github pages": ("Hospedagem de sites estáticos do GitHub, direto do repositório.",
+                     "Publicaria o site a cada push, sem servidor próprio."),
+    "netlify": ("Plataforma que publica sites a cada push e tem formulários prontos.",
+                "Colocaria o site no ar com endereço e HTTPS automáticos."),
+    "cloudflare pages": ("Hospedagem de sites estáticos na rede da Cloudflare, espalhada pelo mundo.",
+                         "Publicaria o site com boa velocidade em qualquer lugar."),
+    "vercel": ("Plataforma de publicação feita pelos criadores do Next.js.",
+               "Colocaria o site no ar a cada push, com prévia de cada mudança."),
+}
+
+
+def descricao(nome: str) -> tuple[str, str]:
+    """(o que é, para que serve no app); vazio se o catálogo não conhece."""
+    return DESCRICOES.get(nome.strip().lower(), ("", ""))

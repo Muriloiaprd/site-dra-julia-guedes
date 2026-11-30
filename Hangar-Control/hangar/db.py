@@ -152,6 +152,10 @@ MIGRACOES: list[str] = [
         falhas INTEGER NOT NULL DEFAULT 0
     );
     """,
+    # 8: de onde veio cada peça da composição (pop-up da ficha)
+    """
+    ALTER TABLE composicao ADD COLUMN fonte TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

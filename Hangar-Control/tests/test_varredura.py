@@ -1,4 +1,4 @@
-from hangar.varredura import detectar_composicao, nomes_env, portas, versao_curta
+from hangar.varredura import detectar_composicao, detectar_composicao_com_fonte, nomes_env, portas, versao_curta
 
 
 def test_versao_curta():
@@ -49,3 +49,11 @@ def test_pasta_inexistente(tmp_path):
     assert detectar_composicao(tmp_path / "nao") == []
     assert nomes_env(tmp_path / "nao") == []
     assert portas(tmp_path / "nao") == []
+
+
+def test_composicao_guarda_o_arquivo_onde_achou(tmp_path):
+    (tmp_path / "apps" / "web").mkdir(parents=True)
+    (tmp_path / "apps" / "web" / "package.json").write_text('{"dependencies": {"react": "^18.2.0"}}', encoding="utf-8")
+    (tmp_path / "requirements.txt").write_text("flask>=3.0\n", encoding="utf-8")
+    assert detectar_composicao_com_fonte(tmp_path) == [("React", "18", "apps/web/package.json"),
+                                                        ("Flask", "3", "requirements.txt")]

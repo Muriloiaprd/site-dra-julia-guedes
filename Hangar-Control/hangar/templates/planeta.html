@@ -39,7 +39,10 @@
       <div class="f-bloco-cab"><span class="f-bloco-nome">{{ g.rotulo }}</span><span class="f-bloco-explica">{{ g.explica }}</span></div>
       <ul class="f-pecas">
         {% for it in g.itens %}
-        <li><span class="f-peca-nome">{{ it.nome }}{% if it.versao %} <span class="f-versao">v{{ it.versao }}</span>{% endif %}</span>{% if it.faz %}<span class="f-peca-faz">{{ it.faz }}</span>{% endif %}</li>
+        <li><button type="button" class="f-peca" data-peca data-tipo="peca" data-a="{{ g.area }}" data-rotulo="{{ g.rotulo }}" data-nome="{{ it.nome }}" data-versao="{{ it.versao }}" data-faz="{{ it.faz }}" data-sobre="{{ it.sobre }}" data-uso="{{ it.uso }}" data-fonte="{{ it.fonte }}" data-origem="{{ it.origem }}" aria-haspopup="dialog">
+          <span><span class="f-peca-nome">{{ it.nome }}{% if it.versao %} <span class="f-versao">v{{ it.versao }}</span>{% endif %}</span>{% if it.faz %}<span class="f-peca-faz">{{ it.faz }}</span>{% endif %}</span>
+          <span class="f-peca-mais" aria-hidden="true">i</span>
+        </button></li>
         {% endfor %}
       </ul>
     </div>
@@ -53,7 +56,7 @@
       {% for g in p.outras_opcoes %}
       <div class="f-bloco" data-area="{{ g.area }}">
         <div class="f-bloco-cab"><span class="f-bloco-nome">{{ g.rotulo }}</span></div>
-        <div class="f-op-grade">{% for o in g.opcoes %}<div class="f-op"><b>{{ o.nome }}</b><span>{{ o.faz }}</span></div>{% endfor %}</div>
+        <div class="f-op-grade">{% for o in g.opcoes %}<button type="button" class="f-op" data-peca data-tipo="opcao" data-a="{{ g.area }}" data-rotulo="{{ g.rotulo }}" data-nome="{{ o.nome }}" data-faz="{{ o.faz }}" data-sobre="{{ o.sobre }}" data-uso="{{ o.uso }}" aria-haspopup="dialog"><b>{{ o.nome }}</b><span>{{ o.faz }}</span></button>{% endfor %}</div>
       </div>
       {% endfor %}
     </details>
@@ -219,9 +222,25 @@
     {% endfor %}
   </section>
 </div>
+
+<dialog class="f-pop" id="pop-peca" aria-labelledby="pop-nome">
+  <div class="f-pop-corpo">
+    <div class="f-pop-alca" aria-hidden="true"></div>
+    <p class="f-pop-area" id="pop-area"></p>
+    <h3 class="f-pop-nome" id="pop-nome"><span id="pop-nome-txt"></span> <span class="f-versao" id="pop-versao"></span></h3>
+    <p class="f-pop-faz" id="pop-faz"></p>
+    <h4>O que é</h4>
+    <p id="pop-sobre"></p>
+    <h4 id="pop-uso-t">Para que serve no seu app</h4>
+    <p id="pop-uso"></p>
+    <p class="f-pop-fonte" id="pop-fonte"></p>
+    <button type="button" class="botao-vidro f-pop-fechar" data-fechar>Fechar</button>
+  </div>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>window.PLANETA = {{ p|tojson }};</script>
 <script src="{{ url_for('central.static', filename='js/cores.js') }}"></script>
 <script src="{{ url_for('central.static', filename='js/planeta.js') }}"></script>
+<script src="{{ url_for('central.static', filename='js/ficha.js') }}"></script>
 {% endblock %}

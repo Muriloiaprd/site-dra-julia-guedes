@@ -120,35 +120,42 @@ def _deps_requirements(arq: Path) -> list[tuple[str, str]]:
     return [_nome_dep_py(linha) for linha in linhas if linha.strip() and not linha.lstrip().startswith(("#", "-"))]
 
 
-def detectar_composicao(pasta: str | Path) -> list[tuple[str, str]]:
-    """Lista (nome, versão curta), sem repetir, na ordem em que aparecem."""
+def detectar_composicao_com_fonte(pasta: str | Path) -> list[tuple[str, str, str]]:
+    """Lista (nome, versão curta, arquivo onde achou), sem repetir. O arquivo é relativo à pasta."""
     raiz = Path(pasta)
     if not raiz.is_dir():
         return []
-    achadas: dict[str, str] = {}
+    achadas: dict[str, tuple[str, str]] = {}
     tem_pacote = False
     for p in _pastas_de_pacote(raiz):
         fontes = []
-        if (p / "package.json").exists():
-            fontes += _deps_package_json(p / "package.json")
-        if (p / "pyproject.toml").exists():
-            fontes += _deps_pyproject(p / "pyproject.toml")
-        if (p / "requirements.txt").exists():
-            fontes += _deps_requirements(p / "requirements.txt")
+        for arquivo, ler in (("package.json", _deps_package_json), ("pyproject.toml", _deps_pyproject),
+                             ("requirements.txt", _deps_requirements)):
+            if (p / arquivo).exists():
+                rel = (p / arquivo).relative_to(raiz).as_posix()
+                fontes += [(dep, espec, rel) for dep, espec in ler(p / arquivo)]
         tem_pacote = tem_pacote or bool(fontes)
-        for dep, espec in fontes:
+        for dep, espec, rel in fontes:
             nome = CONHECIDAS.get(dep)
             if nome and nome not in achadas:
-                achadas[nome] = versao_curta(espec)
+                achadas[nome] = (versao_curta(espec), rel)
     if not tem_pacote and (raiz / "index.html").exists():
-        achadas["HTML"] = ""
-        if any(raiz.rglob("*.css")):
-            achadas["CSS"] = ""
-        if any(p for p in raiz.rglob("*.js") if "node_modules" not in p.parts):
-            achadas["JavaScript"] = ""
+        achadas["HTML"] = ("", "index.html")
+        css = next(iter(raiz.rglob("*.css")), None)
+        if css:
+            achadas["CSS"] = ("", css.relative_to(raiz).as_posix())
+        js = next((p for p in raiz.rglob("*.js") if "node_modules" not in p.parts), None)
+        if js:
+            achadas["JavaScript"] = ("", js.relative_to(raiz).as_posix())
     ordem = {nome: i for i, nome in enumerate(PRIORIDADE)}
-    itens = list(achadas.items())
-    return sorted(itens, key=lambda kv: (ordem.get(kv[0], len(PRIORIDADE)), itens.index(kv)))
+    nomes = list(achadas)
+    itens = sorted(nomes, key=lambda n: (ordem.get(n, len(PRIORIDADE)), nomes.index(n)))
+    return [(n, achadas[n][0], achadas[n][1]) for n in itens]
+
+
+def detectar_composicao(pasta: str | Path) -> list[tuple[str, str]]:
+    """Lista (nome, versão curta), sem repetir, na ordem em que aparecem."""
+    return [(n, v) for n, v, _ in detectar_composicao_com_fonte(pasta)]
 
 
 def nomes_env(pasta: str | Path) -> list[str]:
