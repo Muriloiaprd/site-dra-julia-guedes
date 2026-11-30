@@ -628,6 +628,17 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .en-anel-num small { font-size: 13px; color: var(--tinta-2); }
 @media (prefers-reduced-motion: reduce) { .en-anel .frente { transition: none; } }
 
+
+/* planeta que vira a ficha: transição entre páginas (Chrome 126+, Safari 18.2+); sem suporte, fica o zoom */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+.planeta-voo { position: fixed; z-index: 70; border-radius: 50%; pointer-events: none; view-transition-name: planeta;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c), white 45%), var(--c) 60%, color-mix(in srgb, var(--c), #05040f 55%)); }
+.pg-planeta .cena-planeta { view-transition-name: planeta; }
+::view-transition-group(planeta) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
+
 /* ══ Layout de PC (a partir de 1024 px). No celular nada daqui vale. ══ */
 @media (min-width: 1024px) {
   body { padding-left: 248px; }

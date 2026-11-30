@@ -121,6 +121,16 @@
     const caixa = svg.getBoundingClientRect();
     const px = ((pl.x + 200) / 400) * caixa.width;
     const py = ((pl.y + 200) / 400) * caixa.height;
+    if ("CSSViewTransitionRule" in window) {
+      // o navegador sabe animar entre páginas: um "planeta voador" no lugar do toque vira o planeta da ficha
+      const r = (p.raio || 10) * (caixa.width / 400);
+      const voo = document.createElement("div");
+      voo.className = "planeta-voo";
+      voo.style.cssText = `left:${caixa.left + px - r}px;top:${caixa.top + py - r}px;width:${2 * r}px;height:${2 * r}px;--c:${p.cor}`;
+      document.body.append(voo);
+      location.href = destino;
+      return;
+    }
     orbital.classList.add("zoom-saida");
     svg.style.transformOrigin = `${px}px ${py}px`;
     requestAnimationFrame(() => { svg.style.transform = "scale(5)"; svg.style.opacity = "0"; });
@@ -134,7 +144,9 @@
   document.addEventListener("visibilitychange", () => (document.hidden ? parar() : iniciar()));
   // voltar pelo gesto do iPhone traz a página do cache: desfaz o zoom
   window.addEventListener("pageshow", () => {
-    svg.style.transform = ""; svg.style.opacity = ""; orbital.classList.remove("zoom-saida"); iniciar();
+    svg.style.transform = ""; svg.style.opacity = ""; orbital.classList.remove("zoom-saida");
+    document.querySelectorAll(".planeta-voo").forEach((v) => v.remove());
+    iniciar();
   });
 
   function desenharLista(dados) {
