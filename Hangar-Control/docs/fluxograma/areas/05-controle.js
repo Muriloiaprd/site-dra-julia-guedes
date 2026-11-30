@@ -33,7 +33,7 @@ flowchart TD
     { tipo: "seção", nome: "Resolvidos há pouco", acao: "Os 10 últimos, com quando fecharam.", onde: "hangar/templates/controle.html:22", no: "RS" },
     { tipo: "campo", nome: "Regras", acao: "Amarelo (10–99%), vermelho (11–100%), parado depois de (1–365 dias), produção cai depois de (1–10 falhas). Padrão: 80, 95, 30, 2.", api: "POST /central/controle/regras", msg: "Regras salvas. · Valor inválido em ...: use de A a B. · O amarelo (atenção) precisa ser menor que o vermelho (crítico).", onde: "hangar/repositorio.py:338", no: "RG,VR,ER,GR,OK1" },
     { tipo: "seção", nome: "Coletas automáticas", acao: "Cada tarefa com a frequência, quando rodou, o resultado e a bolinha verde/vermelha.", onde: "hangar/templates/controle.html:47", no: "COL" },
-    { tipo: "botão", nome: "Rodar", api: "POST /central/coletar/<nome>", msg: "Feito: ... · Problema: ...", onde: "hangar/web.py:312", no: "RD,RN,OK2" },
+    { tipo: "botão", nome: "Rodar", api: "POST /central/coletar/<nome>", msg: "Feito: ... · Problema: ...", onde: "hangar/web.py:313", no: "RD,RN,OK2" },
     { tipo: "cálculo", nome: "Sincronizar alertas", acao: "Chave por tipo (rota:url, recurso:nome, parado): abre o novo, avisa de novo se piorou, fecha o que sumiu; mudança só no número não avisa.", onde: "hangar/repositorio.py:365", no: "SYNC,CMP,AP,PI,FE,NAD" },
     { tipo: "estado", nome: "Coleta velha", acao: "20 minutos ou mais sem checar rotas (a agenda roda só no servir.py e para com o PC dormindo).", onde: "hangar/agenda.py:81", no: "VEL" },
   ],

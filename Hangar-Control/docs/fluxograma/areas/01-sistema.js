@@ -34,7 +34,7 @@ flowchart TD
   ],
   inventario: [
     { tipo: "tela", nome: "Sistema", acao: "Cabeçalho Hangar, N planetas · coleta às HH:MM, e o céu em SVG.", onde: "hangar/templates/sistema.html:21", no: "CEU,ABRE" },
-    { tipo: "API", nome: "Dados do sistema", acao: "Planetas, placar, alertas, hora da última coleta e minutos de coleta velha.", api: "GET /central/api/sistema", onde: "hangar/web.py:35", no: "API" },
+    { tipo: "API", nome: "Dados do sistema", acao: "Planetas, placar, alertas, hora da última coleta e minutos de coleta velha.", api: "GET /central/api/sistema", onde: "hangar/web.py:36", no: "API" },
     { tipo: "cálculo", nome: "Tamanho, velocidade, órbita e halo", acao: "1 MB → raio 8, 1 GB → raio 20 (log); 3 + 4·log2(1+commits) graus/s, até 24; órbita pelas regras; halo pelo pior alerta.", onde: "hangar/orbita.py:79", no: "CALC" },
     { tipo: "erro", nome: "Falha ao carregar", msg: "não consegui carregar o sistema", onde: "hangar/static/js/orbita.js:220", no: "ERR" },
     { tipo: "botão", nome: "Órbita · Lista", acao: "Troca a vista; a escolha fica guardada no aparelho (localStorage). Na lista, a animação para.", onde: "hangar/templates/sistema.html:14", no: "MODO,LISTA" },
@@ -43,7 +43,7 @@ flowchart TD
     { tipo: "card", nome: "Precisa de você", acao: "Só aparece com alerta: bolinha da cor do planeta, nome, frase e o selo crítico/atenção; toca e abre a ficha.", onde: "hangar/templates/sistema.html:29", no: "AT,PDV" },
     { tipo: "card", nome: "Placar", acao: "girando = commit na semana; caiu = produção fora do ar; parado = órbita de fora. Quem está só quieto não entra.", onde: "hangar/orbita.py:177", no: "PLA" },
     { tipo: "estado", nome: "Coleta velha", msg: "Última checagem há X: os números podem estar velhos (o servidor pode ter dormido junto com o PC).", onde: "hangar/static/js/orbita.js:175", no: "VEL,AV" },
-    { tipo: "botão", nome: "Coletar agora", acao: "Roda rotas, Git e Neon na hora e sincroniza os alertas.", api: "POST /central/coletar", msg: "Coleta feita: ... · Coleta com problema: ...", onde: "hangar/web.py:182", no: "COL,PC,FL" },
+    { tipo: "botão", nome: "Coletar agora", acao: "Roda rotas, Git e Neon na hora e sincroniza os alertas.", api: "POST /central/coletar", msg: "Coleta feita: ... · Coleta com problema: ...", onde: "hangar/web.py:183", no: "COL,PC,FL" },
     { tipo: "estado", nome: "Planeta nascendo", acao: "Depois do Novo planeta, o planeta sai do sol e cresce até a órbita em 1,6 s.", onde: "hangar/static/js/orbita.js:75", no: "NASC,NS" },
     { tipo: "estado", nome: "Movimento reduzido e segundo plano", acao: "Com Reduzir movimento, nada gira nem pulsa; com o app em segundo plano, a animação pausa.", onde: "hangar/static/js/orbita.js:134" },
   ],

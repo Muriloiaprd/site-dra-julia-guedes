@@ -114,3 +114,21 @@ def test_religar_repeticao_nao_executa_o_que_passou(con, comandos, pushes):
     assert energia.verificar(con, datetime(2026, 11, 30, 23, 30)) == []
     energia.alternar_repeticao(con, ag, datetime(2026, 12, 3, 10, 0))  # religa dias depois
     assert energia.verificar(con, datetime(2026, 12, 3, 10, 0, 20)) == [] and comandos == []
+
+
+def test_telas_da_aba_energia(cliente, comandos, pushes):
+    assert "Nada agendado" in cliente.get("/central/energia").get_data(as_text=True)
+    r = cliente.post("/central/energia/agendar", data={"acao": "desligar", "minutos": "30"}, follow_redirects=True)
+    html = r.get_data(as_text=True)
+    assert "Agendado: desligar o PC às" in html and "Próximo:" in html
+    assert "Cancelado: desligar" in cliente.post("/central/energia/cancelar", follow_redirects=True).get_data(as_text=True)
+    r = cliente.post("/central/energia/repetir", data={"acao": "reiniciar", "hora": "23:30", "dias": ["0", "1", "2", "3", "4"]},
+                     follow_redirects=True)
+    assert "Reiniciar · 23:30" in r.get_data(as_text=True) and "seg a sex" in r.get_data(as_text=True)
+    assert "Repetição desligada." in cliente.post("/central/energia/repetir/1/ligar", follow_redirects=True).get_data(as_text=True)
+    assert "Repetição apagada." in cliente.post("/central/energia/repetir/1/apagar", follow_redirects=True).get_data(as_text=True)
+    r = cliente.post("/central/energia/agora", data={"acao": "reiniciar"}, follow_redirects=True)
+    assert "O PC vai reiniciar em 30 segundos." in r.get_data(as_text=True) and comandos[-1][:2] == ["shutdown", "/r"]
+    assert "Cancelado. O PC continua ligado." in cliente.post("/central/energia/cancelar", follow_redirects=True).get_data(as_text=True)
+    assert "Ação desconhecida" in cliente.post("/central/energia/agora", data={"acao": "explodir"}, follow_redirects=True).get_data(as_text=True)
+    assert cliente.post("/central/energia/repetir/1/qualquer").status_code in (302, 404)

@@ -35,6 +35,8 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4v16M6 7h11M6 12h8M6 17h11"/></svg>Registro</a>
     <a href="{{ url_for('central.controle') }}" {% if aba == 'controle' %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0"/></svg>Controle</a>
+    <a href="{{ url_for('central.energia') }}" {% if aba == 'energia' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 7a7.5 7.5 0 1 0 10.8 0"/></svg>Energia</a>
   </nav>
 
   <script>

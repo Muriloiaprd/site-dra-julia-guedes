@@ -26,12 +26,12 @@ flowchart TD
   ],
   inventario: [
     { tipo: "aba", nome: "Arquivos", acao: "Item da barra de baixo, entre Sistema e Registro.", onde: "hangar/templates/base.html:30", no: "AB" },
-    { tipo: "tela", nome: "Lista dos planetas", acao: "Cada planeta com a esfera da cor dele, quantos documentos tem e se tem README.", msg: "sem pasta cadastrada", onde: "hangar/web.py:364", no: "LP,SP,SV" },
+    { tipo: "tela", nome: "Lista dos planetas", acao: "Cada planeta com a esfera da cor dele, quantos documentos tem e se tem README.", msg: "sem pasta cadastrada", onde: "hangar/web.py:365", no: "LP,SP,SV" },
     { tipo: "cálculo", nome: "Percorrer a pasta", acao: "Só .md, .markdown e .txt de até 1 MB, no máximo 500 por projeto; pula pastas de dependência, caches, dados, backups e as que começam com ponto; nunca .env.", onde: "hangar/arquivos.py:33", no: "VAR" },
-    { tipo: "tela", nome: "Documentos do planeta", acao: "Agrupados por pasta (Pasta principal primeiro, README no topo de cada uma), com tamanho e quando mudou; botão Ficha volta para a ficha do planeta.", msg: "Nenhum documento (.md ou .txt) nesta pasta. · Este planeta não tem pasta cadastrada. Informe a pasta em Editar ficha.", onde: "hangar/web.py:376", no: "LD" },
+    { tipo: "tela", nome: "Documentos do planeta", acao: "Agrupados por pasta (Pasta principal primeiro, README no topo de cada uma), com tamanho e quando mudou; botão Ficha volta para a ficha do planeta.", msg: "Nenhum documento (.md ou .txt) nesta pasta. · Este planeta não tem pasta cadastrada. Informe a pasta em Editar ficha.", onde: "hangar/web.py:377", no: "LD" },
     { tipo: "filtro", nome: "Buscar pelo nome", acao: "Filtra na hora; pasta sem resultado some.", msg: "Nenhum documento com esse nome.", onde: "hangar/templates/arquivos_planeta.html:14", no: "BU,FI" },
     { tipo: "validação", nome: "Caminho seguro", acao: "O caminho é resolvido e precisa ficar dentro da pasta do planeta, num documento permitido; senão 404.", onde: "hangar/arquivos.py:73", no: "TO,CK,E404" },
-    { tipo: "tela", nome: "Documento formatado", acao: "Caminho e quando mudou no topo; títulos, listas, tabelas (rolam de lado), citações e código; .txt aparece como texto corrido.", onde: "hangar/web.py:388", no: "DOC" },
+    { tipo: "tela", nome: "Documento formatado", acao: "Caminho e quando mudou no topo; títulos, listas, tabelas (rolam de lado), citações e código; .txt aparece como texto corrido.", onde: "hangar/web.py:389", no: "DOC" },
     { tipo: "cálculo", nome: "Formatação segura", acao: "mistune com o HTML de dentro do arquivo escapado; link relativo para outro documento do projeto abre no Hangar, link externo abre em outra aba, link para fora do projeto vira só texto, imagem vira etiqueta com a descrição.", onde: "hangar/arquivos.py:92", no: "MD" },
   ],
 });

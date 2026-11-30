@@ -4,6 +4,7 @@
 >
 > **Andamento:**
 > - Fase 1 feita: hangar/energia.py, migração 9 e a agenda chamando energia.verificar a cada passo. Agendamentos ficam no banco do Hangar (não no Windows): na hora, o Hangar manda o shutdown com 30 s de espera.
+> - Fase 2 feita: aba Energia. Teste real seguro feito: agendado e cancelado pela tela, e shutdown /t 7200 + /a direto no Windows (os dois responderam 0; nada ficou pendente).
 
 ## Contexto
 Você quer controlar o PC pelo Hangar, inclusive pelo iPhone: desligar, reiniciar ou suspender **agora**, **agendar uma vez** ("daqui a 30 min", "às 23h30") e **repetir** em dias da semana ("seg a sex às 23h30").

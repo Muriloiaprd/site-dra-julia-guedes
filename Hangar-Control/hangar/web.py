@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+from datetime import datetime
 from pathlib import Path
 
 from flask import (
@@ -566,3 +567,97 @@ def agente_previa():
         return jsonify({"ok": True, "texto": ag.gerar(ag.validar(dados))})
     except ag.ErroAgente as erro:
         return jsonify({"ok": False, "erro": str(erro)})
+
+
+# ── aba Energia: desligar, reiniciar e suspender o PC ───────────────
+
+
+def _energia_voltar(msg: str, cat: str = "ok"):
+    flash(msg, cat)
+    return redirect(url_for("central.energia"))
+
+
+@bp.get("/energia")
+def energia():
+    from hangar import energia as en
+
+    con = conexao()
+    lista = en.proximas(con)
+    proxima = next((a for a in lista if a["alvo"] and not a["pular_proxima"]), None)
+    return render_template("energia.html", aba="energia", pend=en.pendente(con), proxima=proxima,
+                           repeticoes=[a for a in lista if a["tipo"] == "repetir"],
+                           uma_vez=[a for a in lista if a["tipo"] == "uma_vez"],
+                           registro=en.registro(con), acoes=en.ACOES, dias=en.DIAS)
+
+
+@bp.post("/energia/agora")
+def energia_agora():
+    from hangar import energia as en
+
+    try:
+        return _energia_voltar(en.executar(conexao(), request.form.get("acao", ""), "agora"))
+    except en.ErroEnergia as e:
+        return _energia_voltar(str(e), "erro")
+
+
+@bp.post("/energia/agendar")
+def energia_agendar():
+    from hangar import energia as en
+
+    acao = request.form.get("acao", "")
+    try:
+        quando = en.quando_por_texto(minutos=request.form.get("minutos", ""), hora=request.form.get("hora", ""))
+        en.agendar_uma_vez(conexao(), acao, quando)
+    except en.ErroEnergia as e:
+        return _energia_voltar(str(e), "erro")
+    verbo = en.ACOES[acao]["verbo"]
+    return _energia_voltar(f"Agendado: {verbo} o PC às {quando:%H:%M}" + ("" if quando.date() == datetime.now().date() else " de amanhã") + ".")
+
+
+@bp.post("/energia/cancelar")
+def energia_cancelar():
+    from hangar import energia as en
+
+    try:
+        return _energia_voltar(en.cancelar_proxima(conexao()))
+    except Exception as e:  # noqa: BLE001 (o Windows pode recusar o shutdown /a)
+        return _energia_voltar(f"Não consegui cancelar: {e}", "erro")
+
+
+@bp.post("/energia/repetir")
+def energia_repetir():
+    from hangar import energia as en
+
+    try:
+        en.criar_repeticao(conexao(), request.form.get("acao", ""), request.form.get("hora", ""), request.form.getlist("dias"))
+    except en.ErroEnergia as e:
+        return _energia_voltar(str(e), "erro")
+    return _energia_voltar("Repetição criada. 5 minutos antes chega um aviso no iPhone.")
+
+
+@bp.post("/energia/repetir/<int:ag_id>/<oque>")
+def energia_repetir_acao(ag_id: int, oque: str):
+    from hangar import energia as en
+
+    con = conexao()
+    try:
+        if oque == "ligar":
+            msg = "Repetição ligada." if en.alternar_repeticao(con, ag_id) else "Repetição desligada."
+        elif oque == "pular":
+            msg = "A próxima vez será pulada." if en.pular_repeticao(con, ag_id) else "A próxima vez volta a valer."
+        elif oque == "apagar":
+            en.apagar_agenda(con, ag_id)
+            msg = "Repetição apagada."
+        else:
+            abort(404)
+    except en.ErroEnergia as e:
+        return _energia_voltar(str(e), "erro")
+    return _energia_voltar(msg)
+
+
+@bp.post("/energia/agenda/<int:ag_id>/apagar")
+def energia_apagar_uma_vez(ag_id: int):
+    from hangar import energia as en
+
+    en.apagar_agenda(conexao(), ag_id)
+    return _energia_voltar("Agendamento apagado.")

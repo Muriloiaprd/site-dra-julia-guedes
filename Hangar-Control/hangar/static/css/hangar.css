@@ -162,7 +162,7 @@ a { color: inherit; }
 }
 .nav a {
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; min-height: 48px;
-  text-decoration: none; font-size: 11px; color: var(--tinta-2); border-radius: 16px;
+  text-decoration: none; font-size: 10.5px; color: var(--tinta-2); border-radius: 16px; min-width: 0; white-space: nowrap;
 }
 .nav a svg { width: 20px; height: 20px; }
 .nav a[aria-current="page"] { color: var(--tinta); background: rgba(255, 255, 255, 0.1); }
@@ -484,6 +484,57 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .ag-previa { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.55 var(--f-num); color: var(--tinta);
   background: rgba(5, 4, 20, 0.6); border: 1px solid var(--vidro-borda); border-radius: 12px; padding: 12px 14px; max-height: 360px; overflow-y: auto; }
 .f-ev[data-tipo="agente"] { --cor-e: #c792ff; }
+
+
+/* ── aba Energia ── */
+.en-estado { text-align: center; }
+.en-estado-txt { margin: 0; font-size: 17px; line-height: 1.45; }
+.en-estado-txt b { font-weight: 700; }
+.en-estado .sub { margin: 4px 0 0; font-size: 13px; }
+.en-estado form { margin: 12px 0 0; }
+.en-urgente { border-color: rgba(226, 57, 44, 0.6); background: rgba(226, 57, 44, 0.12); }
+.en-cancelar { margin-top: 0; background: linear-gradient(135deg, #ffd6d0, #ff8f80); color: #3a0a05; }
+.en-cancelar-leve { min-width: 160px; }
+.en-botoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.en-botao { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 6px 14px; min-height: 110px;
+  border-radius: 22px; border: 1px solid var(--vidro-borda); background: var(--vidro); color: var(--tinta); cursor: pointer;
+  font: 600 14px var(--f-texto); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); --cor-b: var(--tinta); }
+.en-botao:active { transform: scale(0.97); }
+.en-botao[data-en-acao="desligar"] { --cor-b: #ff8f80; border-color: rgba(226, 57, 44, 0.5); }
+.en-botao[data-en-acao="reiniciar"] { --cor-b: var(--atencao); }
+.en-botao[data-en-acao="suspender"] { --cor-b: #8fb5ff; }
+.en-icone { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--cor-b);
+  background: color-mix(in srgb, var(--cor-b) 16%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--cor-b) 30%, transparent); }
+.en-icone svg { width: 26px; height: 26px; }
+.en-nota { margin: 10px 2px 0; }
+.en-linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; font-size: 14.5px; }
+.en-linha + .en-linha { border-top: 1px dashed rgba(255, 255, 255, 0.07); }
+.en-linha form { margin: 0; }
+.en-rep { padding: 10px 0; }
+.en-rep + .en-rep { border-top: 1px dashed rgba(255, 255, 255, 0.07); }
+.en-rep.desligada .en-rep-txt { opacity: 0.55; }
+.en-rep-txt b { display: block; font: 600 16px var(--f-texto); }
+.en-rep-txt span { display: block; font-size: 13px; color: var(--tinta-2); }
+.en-rep-botoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.en-rep-botoes form { margin: 0; }
+.en-rep-botoes .botao-vidro { min-height: 36px; font-size: 12.5px; }
+.en-nova-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.en-dias { display: flex; gap: 6px; margin: 10px 0; }
+.en-dia { flex: 1; margin: 0 !important; cursor: pointer; }
+.en-dia input { position: absolute; opacity: 0; }
+.en-dia span { display: grid; place-items: center; height: 42px; border-radius: 12px; font: 700 14px var(--f-texto); color: var(--tinta-2);
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--vidro-borda); }
+.en-dia input:checked + span { color: #3a1500; background: linear-gradient(135deg, var(--sol-1), var(--sol-2)); border-color: transparent; }
+.en-dia input:focus-visible + span { outline: 2px solid var(--sol-2); outline-offset: 2px; }
+.en-criar { width: 100%; min-height: 46px; }
+.en-quando { color: var(--tinta-3); font-size: 12px; }
+.en-agora { margin-top: 10px; background: linear-gradient(135deg, #ffb3a8, #e2392c); color: #fff; box-shadow: 0 8px 30px rgba(226, 57, 44, 0.3); }
+#pop-energia[data-acao="reiniciar"] .en-agora { background: linear-gradient(135deg, #ffe7a8, #d9b66a); color: #3a2a00; box-shadow: none; }
+#pop-energia[data-acao="suspender"] .en-agora { background: linear-gradient(135deg, #cfe0ff, #6f95e8); color: #0a1a3a; box-shadow: none; }
+.en-minutos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.en-minutos .botao-vidro { min-height: 46px; font-weight: 600; }
+.en-outro { display: flex; gap: 8px; margin-top: 8px; }
+.en-outro input { flex: 1; min-width: 0; }
 
 /* pop-up das peças: folha que sobe de baixo */
 .f-pop { padding: 0; border: 0; background: transparent; color: var(--tinta); width: 100%; max-width: 480px; max-height: 88vh; margin: auto auto 0; }

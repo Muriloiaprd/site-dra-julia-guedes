@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Energia{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1 class="marca">Energia</h1>
+    <p class="sub">Desligar, reiniciar ou suspender o PC, agora ou agendado.</p>
+  </div>
+</header>
+
+<div class="ficha">
+  {# ── estado: o que vai acontecer ── #}
+  {% if pend %}
+  <section class="vidro en-estado en-urgente">
+    <p class="en-estado-txt">O PC vai <b>{{ acoes[pend.acao].verbo }}</b> em <b><span data-contagem="{{ pend.segundos }}">{{ pend.segundos }}</span> s</b>.</p>
+    <form method="post" action="{{ url_for('central.energia_cancelar') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="botao-principal en-cancelar" type="submit">Cancelar</button>
+    </form>
+  </section>
+  {% elif proxima %}
+  <section class="vidro en-estado">
+    <p class="en-estado-txt">Próximo: <b>{{ proxima.verbo }}</b> às <b>{{ proxima.alvo.strftime('%H:%M') }}</b>{% if proxima.alvo.date() != proxima.alvo.now().date() %} de {{ dias[proxima.alvo.weekday()] }}, {{ proxima.alvo.strftime('%d/%m') }}{% endif %}</p>
+    <p class="sub">{% if proxima.falta_min < 60 %}faltam {{ proxima.falta_min }} min{% else %}faltam {{ proxima.falta_min // 60 }} h {{ proxima.falta_min % 60 }} min{% endif %}{% if proxima.tipo == 'repetir' %} · repetição {{ proxima.dias_texto }}{% endif %}</p>
+    <form method="post" action="{{ url_for('central.energia_cancelar') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="botao-vidro en-cancelar-leve" type="submit">{{ 'Pular esta vez' if proxima.tipo == 'repetir' else 'Cancelar' }}</button>
+    </form>
+  </section>
+  {% else %}
+  <section class="vidro en-estado"><p class="en-estado-txt">Nada agendado. O PC fica ligado.</p></section>
+  {% endif %}
+
+  {# ── os três botões ── #}
+  <div class="en-botoes">
+    {% for chave, a in acoes.items() %}
+    <button type="button" class="en-botao" data-en-acao="{{ chave }}" data-rotulo="{{ a.rotulo }}" data-verbo="{{ a.verbo }}" data-espera="{{ a.espera }}" aria-haspopup="dialog">
+      <span class="en-icone" aria-hidden="true">
+        {% if chave == 'desligar' %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>
+        {% elif chave == 'reiniciar' %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
+        {% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>{% endif %}
+      </span>
+      {{ a.rotulo }}
+    </button>
+    {% endfor %}
+  </div>
+  <p class="f-nota en-nota">Desligar e reiniciar <b>forçam</b> o fechamento dos programas: o que não estiver salvo se perde. Suspenso, o Hangar e os apps param de responder no iPhone até o PC acordar.</p>
+
+  {# ── agendados uma vez ── #}
+  {% if uma_vez %}
+  <section class="vidro">
+    <h2>Agendados</h2>
+    {% for a in uma_vez %}
+    <div class="en-linha">
+      <span><b>{{ a.rotulo }}</b> às {{ a.alvo.strftime('%H:%M') }} · {{ dias[a.alvo.weekday()] }} {{ a.alvo.strftime('%d/%m') }}</span>
+      <form method="post" action="{{ url_for('central.energia_apagar_uma_vez', ag_id=a.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="botao-vidro" type="submit" aria-label="Apagar o agendamento das {{ a.alvo.strftime('%H:%M') }}">Apagar</button>
+      </form>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {# ── repetições ── #}
+  <section class="vidro" id="repetir">
+    <h2>Repetir</h2>
+    <p class="f-nota">5 minutos antes chega um aviso no iPhone. Horário que passar com o PC desligado ou dormindo não roda atrasado.</p>
+    {% for r in repeticoes %}
+    <div class="en-rep {{ '' if r.ativa else 'desligada' }}">
+      <div class="en-rep-txt">
+        <b>{{ r.rotulo }} · {{ r.hora }}</b>
+        <span>{{ r.dias_texto }}{% if not r.ativa %} · desligada{% elif r.pular_proxima %} · pula a próxima ({{ r.alvo.strftime('%d/%m') }}){% elif r.alvo %} · próxima {{ dias[r.alvo.weekday()] }} {{ r.alvo.strftime('%d/%m') }}{% endif %}</span>
+      </div>
+      <div class="en-rep-botoes">
+        {% for oque, rotulo in [('ligar', 'Desligar' if r.ativa else 'Ligar'), ('pular', 'Não pular' if r.pular_proxima else 'Pular a próxima'), ('apagar', 'Apagar')] %}
+        {% if oque != 'pular' or r.ativa %}
+        <form method="post" action="{{ url_for('central.energia_repetir_acao', ag_id=r.id, oque=oque) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="botao-vidro" type="submit">{{ rotulo }}</button>
+        </form>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <p class="vazio-linha">Nenhuma repetição ainda.</p>
+    {% endfor %}
+
+    <h3 class="f-sub">Nova repetição</h3>
+    <form method="post" action="{{ url_for('central.energia_repetir') }}" class="en-nova">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="en-nova-linha">
+        <label class="sr-only" for="rep-acao">Ação</label>
+        <select id="rep-acao" name="acao">{% for chave, a in acoes.items() %}<option value="{{ chave }}">{{ a.rotulo }}</option>{% endfor %}</select>
+        <label class="sr-only" for="rep-hora">Hora</label>
+        <input id="rep-hora" name="hora" type="time" value="23:30" required>
+      </div>
+      <div class="en-dias" role="group" aria-label="Dias da semana">
+        {% for d in dias %}
+        <label class="en-dia"><input type="checkbox" name="dias" value="{{ loop.index0 }}" {% if loop.index0 < 5 %}checked{% endif %}><span title="{{ d }}">{{ d[0]|upper }}</span></label>
+        {% endfor %}
+      </div>
+      <button type="submit" class="botao-vidro en-criar">Criar repetição</button>
+    </form>
+  </section>
+
+  {# ── últimas ações ── #}
+  <section class="vidro">
+    <h2>Últimas ações</h2>
+    {% for r in registro %}
+    <div class="f-ev" data-tipo="{{ 'alerta' if r.resultado.startswith(('falhou', 'perdido')) else 'status' }}">
+      <span class="f-ev-hora">{{ r.quando[11:16] }}</span>
+      <span class="f-ev-corpo"><span class="f-ev-tipo">{{ r.rotulo }} · {{ r.origem }}</span><span class="f-ev-texto">{{ r.resultado }} <small class="en-quando">({{ r.quando_rel }})</small></span></span>
+    </div>
+    {% else %}
+    <p class="vazio-linha">Nada ainda.</p>
+    {% endfor %}
+  </section>
+</div>
+
+<dialog class="f-pop" id="pop-energia" aria-labelledby="en-titulo">
+  <div class="f-pop-corpo">
+    <div class="f-pop-alca" aria-hidden="true"></div>
+    <h3 class="f-pop-nome" id="en-titulo">Desligar o PC</h3>
+
+    <form method="post" action="{{ url_for('central.energia_agora') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="acao" data-en-campo>
+      <button type="submit" class="botao-principal en-agora" id="en-agora">Agora</button>
+    </form>
+
+    <h4>Daqui a</h4>
+    <form method="post" action="{{ url_for('central.energia_agendar') }}" class="en-minutos">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="acao" data-en-campo>
+      {% for m in [15, 30, 60, 120] %}<button type="submit" name="minutos" value="{{ m }}" class="botao-vidro">{{ m if m < 60 else m // 60 }} {{ 'min' if m < 60 else 'h' }}</button>{% endfor %}
+    </form>
+    <form method="post" action="{{ url_for('central.energia_agendar') }}" class="en-outro">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="acao" data-en-campo>
+      <label class="sr-only" for="en-min">Minutos</label>
+      <input id="en-min" name="minutos" type="number" min="1" max="1440" inputmode="numeric" placeholder="Outro (min)" required>
+      <button type="submit" class="botao-vidro">Agendar</button>
+    </form>
+
+    <h4>Às</h4>
+    <form method="post" action="{{ url_for('central.energia_agendar') }}" class="en-outro">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="acao" data-en-campo>
+      <label class="sr-only" for="en-hora">Horário</label>
+      <input id="en-hora" name="hora" type="time" required>
+      <button type="submit" class="botao-vidro" id="en-as">Agendar</button>
+    </form>
+    <p class="f-pop-fonte" id="en-aviso"></p>
+    <button type="button" class="botao-vidro f-pop-fechar" data-fechar>Fechar</button>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('central.static', filename='js/energia.js') }}"></script>
+{% endblock %}
