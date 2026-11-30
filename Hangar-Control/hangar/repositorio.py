@@ -446,6 +446,7 @@ def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool, regras: R
     if completo:
         d["composicao_manual"] = [c["nome"] for c in comp if c["origem"] == "manual"]
         d["manual"] = row["manual"]
+        _ficha_clara(con, d, comp, rotas, recursos)
         d["missoes"] = [dict(m) for m in con.execute(
             "SELECT id, texto, feita FROM missoes WHERE projeto_id = ? ORDER BY feita, id", (pid,))]
         d["registro"] = [{"quando": quando_relativo(e["quando"]), "texto": e["texto"], "tipo": e["tipo"]}
@@ -456,6 +457,78 @@ def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool, regras: R
         d["recursos_detalhe"] = [_recurso_detalhe(con, r) for r in recursos]
         d["neon"] = _neon_info(con, pid)
     return d
+
+
+def _ficha_clara(con: sqlite3.Connection, d: dict, comp: list[sqlite3.Row], rotas: list[sqlite3.Row],
+                 recursos: list[sqlite3.Row]) -> None:
+    """O que a ficha mostra em linguagem clara: peças por área, recursos explicados, endereços e registro por dia."""
+    from hangar import catalogo
+
+    grupos = catalogo.agrupar([{"nome": c["nome"], "versao": c["versao"]} for c in comp])
+    tem_servidor = any(g["area"] == "servidor" for g in grupos)
+    tem_producao = any(r["tipo"] == "producao" for r in rotas)
+    d["composicao_grupos"] = grupos
+    d["outras_opcoes"] = catalogo.outras_opcoes(grupos, sem_internet=bool(grupos) and not tem_servidor and not tem_producao)
+    d["env_grupos"] = catalogo.agrupar_env(d["env_nomes"])
+
+    regras = carregar_regras(con)
+    d["regras_pct"] = {"atencao": regras.atencao_pct, "critico": regras.critico_pct}
+    d["recursos_ficha"] = []
+    for r in recursos:
+        titulo, explica = catalogo.recurso_claro(r["nome"])
+        pct = r["usado"] / r["limite"] * 100 if r["usado"] is not None and r["limite"] else None
+        nivel = None if pct is None else ("critico" if pct >= regras.critico_pct else "atencao" if pct >= regras.atencao_pct else "ok")
+        d["recursos_ficha"].append({
+            "titulo": titulo, "explica": explica, "tipo": r["tipo"], "usado": r["usado"], "limite": r["limite"],
+            "unidade": r["unidade"], "pct": pct, "nivel": nivel,
+            "sobra": (r["limite"] - r["usado"]) if r["limite"] and r["usado"] is not None else None,
+            "medido_em": quando_relativo(r["medido_em"]) if r["medido_em"] else None,
+        })
+
+    portas_rota = {}
+    luas = {tipo: [] for tipo, _, _ in catalogo.LUAS}
+    for r in rotas:
+        m = re.search(r"//(?:127\.0\.0\.1|localhost):(\d+)", r["url"])
+        if m:
+            portas_rota.setdefault(int(m.group(1)), r["nome"])
+        if r["ok"] == 1:
+            estado, texto = "ok", "respondendo" + (f" · {r['ms']} ms" if r["ms"] is not None else "")
+        elif r["ok"] == 0:
+            estado, texto = "fora", "fora do ar" if r["tipo"] == "producao" else "desligado agora"
+        elif r["monitorar"]:
+            estado, texto = "nunca", "ainda não checado"
+        else:
+            estado, texto = "link", "link" if r["tipo"] in ("repo", "docs") else "não é vigiado"
+        luas.setdefault(r["tipo"], []).append({
+            "nome": r["nome"], "url": r["url"], "estado": estado, "texto": texto,
+            "url_curta": re.sub(r"^https?://", "", r["url"]).rstrip("/"),
+            "checado": quando_relativo(r["checado_em"]) if r["checado_em"] else None,
+        })
+    d["luas_grupos"] = [{"tipo": t, "titulo": titulo, "explica": explica, "itens": luas[t]}
+                        for t, titulo, explica in catalogo.LUAS if luas.get(t)]
+    d["portas_info"] = [{"porta": p, "rota": portas_rota.get(p)} for p in d["portas"]]
+    d["manual_passos"] = [linha.strip() for linha in (d.get("manual") or "").splitlines() if linha.strip()]
+
+    eventos = con.execute("SELECT * FROM eventos WHERE projeto_id = ? ORDER BY quando DESC, id DESC LIMIT 30",
+                          (d["id"],)).fetchall()
+    ref = datetime.now()
+    dias: list[dict] = []
+    for e in eventos:
+        dt = datetime.fromisoformat(e["quando"])
+        rotulo_dia = _rotulo_dia(dt, ref)
+        if not dias or dias[-1]["rotulo"] != rotulo_dia:
+            dias.append({"rotulo": rotulo_dia, "itens": []})
+        rotulo, texto = catalogo.evento_claro(e["tipo"], e["texto"])
+        dias[-1]["itens"].append({"hora": f"{dt:%H:%M}", "tipo": e["tipo"], "rotulo": rotulo, "texto": texto})
+    d["registro_dias"] = dias
+
+
+def _rotulo_dia(dt: datetime, ref: datetime) -> str:
+    if dt.date() == ref.date():
+        return "Hoje"
+    if dt.date() == (ref - timedelta(days=1)).date():
+        return "Ontem"
+    return f"{dt.day} {MESES[dt.month - 1]}" + ("" if dt.year == ref.year else f" {dt.year}")
 
 
 def sparkline(valores: list[float], largura: int = 120, altura: int = 28) -> str:
@@ -520,12 +593,7 @@ def registro_geral(con: sqlite3.Connection, limite: int = 150, ref: datetime | N
     dias: list[dict] = []
     for e in linhas:
         dt = datetime.fromisoformat(e["quando"])
-        if dt.date() == ref.date():
-            rotulo = "Hoje"
-        elif dt.date() == (ref - timedelta(days=1)).date():
-            rotulo = "Ontem"
-        else:
-            rotulo = f"{dt.day} {MESES[dt.month - 1]}" + ("" if dt.year == ref.year else f" {dt.year}")
+        rotulo = _rotulo_dia(dt, ref)
         if not dias or dias[-1]["rotulo"] != rotulo:
             dias.append({"rotulo": rotulo, "itens": []})
         dias[-1]["itens"].append({"hora": f"{dt:%H:%M}", "texto": e["texto"], "tipo": e["tipo"],

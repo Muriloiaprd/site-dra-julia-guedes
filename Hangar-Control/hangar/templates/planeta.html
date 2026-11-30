@@ -16,7 +16,7 @@
 {% if p.status != 'ativo' %}<span class="estado-pill">{{ p.status }}</span>{% endif %}
 {% if p.ultimo_commit_em %}<p class="sub">último commit {{ p.ultimo_commit_em }} · {{ p.commits_7d }} na semana{% if p.pendentes %} · {{ p.pendentes }} {{ 'arquivos' if p.pendentes != 1 else 'arquivo' }} sem commit{% endif %}</p>{% endif %}
 
-<div style="margin-top:16px">
+<div class="ficha">
   {% if p.alertas %}
   <section class="vidro atencao-card">
     <h2>Precisa de você</h2>
@@ -31,42 +31,82 @@
     <p style="margin:0">{{ p.proposito or 'Sem descrição ainda.' }}</p>
   </section>
 
+  {# ── composição: peças por área e outras opções ── #}
   <section class="vidro">
     <h2>Composição</h2>
-    {% if p.composicao %}
-    <div class="chips">{% for t in p.composicao %}<span class="chip" style="border-color:{{ p.cor }}66">{{ t }}</span>{% endfor %}</div>
-    {% else %}<p class="vazio-linha">Nenhuma tecnologia cadastrada.</p>{% endif %}
+    {% for g in p.composicao_grupos %}
+    <div class="f-bloco" data-area="{{ g.area }}">
+      <div class="f-bloco-cab"><span class="f-bloco-nome">{{ g.rotulo }}</span><span class="f-bloco-explica">{{ g.explica }}</span></div>
+      <ul class="f-pecas">
+        {% for it in g.itens %}
+        <li><span class="f-peca-nome">{{ it.nome }}{% if it.versao %} <span class="f-versao">v{{ it.versao }}</span>{% endif %}</span>{% if it.faz %}<span class="f-peca-faz">{{ it.faz }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    <p class="vazio-linha">Nenhuma tecnologia cadastrada. Toque em Varrer pasta ou escreva em Editar ficha.</p>
+    {% endfor %}
+    {% if p.outras_opcoes %}
+    <details class="f-opcoes">
+      <summary><span>Outras opções que caberiam aqui</span><span class="f-opcoes-qtd">{{ p.outras_opcoes|map(attribute='opcoes')|map('length')|sum }} ideias</span></summary>
+      <p class="f-nota">Ideias de troca ou de complemento para cada área. Nada disso está instalado.</p>
+      {% for g in p.outras_opcoes %}
+      <div class="f-bloco" data-area="{{ g.area }}">
+        <div class="f-bloco-cab"><span class="f-bloco-nome">{{ g.rotulo }}</span></div>
+        <div class="f-op-grade">{% for o in g.opcoes %}<div class="f-op"><b>{{ o.nome }}</b><span>{{ o.faz }}</span></div>{% endfor %}</div>
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
   </section>
 
+  {# ── recursos ── #}
   <section class="vidro">
     <h2>Anéis · recursos</h2>
+    <p class="f-nota">Cada anel em volta do planeta é um destes limites. Toque num deles para ver o histórico.</p>
     {% if p.neon %}
-    <p class="neon-cab">
-      <span class="num">Neon · {{ p.neon.nome or p.neon.neon_id }}</span>
-      {% if p.neon.pg %}<span class="chip">PG {{ p.neon.pg }}</span>{% endif %}
-      {% if p.neon.renova %}<span class="sub">renova em {{ p.neon.renova }}</span>{% endif %}
-    </p>
+    <div class="f-ficha-neon">
+      <div><span>Banco no Neon</span><b>{{ p.neon.nome or p.neon.neon_id }}</b></div>
+      {% if p.neon.pg %}<div><span>Postgres</span><b>versão {{ p.neon.pg }}</b></div>{% endif %}
+      {% if p.neon.regiao %}<div><span>Região</span><b>{{ p.neon.regiao|replace('aws-', '') }}</b></div>{% endif %}
+      {% if p.neon.renova %}<div><span>Cota renova</span><b>{{ p.neon.renova }}</b></div>{% endif %}
+    </div>
     {% if p.neon.erro %}<p class="flash erro">Última medição falhou: {{ p.neon.erro }}</p>{% endif %}
     {% endif %}
-    {% for r in p.recursos %}
+    {% for r in p.recursos_ficha %}
     {% set det = p.recursos_detalhe[loop.index0] %}
-    {% set cor = '#E2392C' if r.pct and r.pct >= 95 else ('#D9B66A' if r.pct and r.pct >= 80 else p.cor) %}
-    <details class="medida">
+    <details class="f-rec {{ r.nivel or '' }}">
       <summary>
-        <div class="cab"><span>{{ r.nome }}{% if det.tipo == 'neon' %} <span class="selo">Neon</span>{% endif %}</span><span class="num">{{ r.usado|medida(r.unidade) }}{% if r.limite %} / {{ r.limite|medida(r.unidade) }}{% endif %}{% if r.pct is not none %} · {{ r.pct|round(0)|int }}%{% endif %}</span></div>
+        <div class="f-rec-topo">
+          <div class="f-rec-txt">
+            <span class="f-rec-titulo">{{ r.titulo }}{% if r.tipo == 'neon' %} <span class="selo">Neon</span>{% elif r.tipo == 'manual' %} <span class="selo selo-apagado">à mão</span>{% endif %}</span>
+            {% if r.explica %}<span class="f-rec-explica">{{ r.explica }}</span>{% endif %}
+          </div>
+          {% if r.pct is not none %}<span class="f-rec-pct">{{ r.pct|round(0)|int }}<small>%</small></span>{% endif %}
+        </div>
         {% if r.pct is not none %}
-        <div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.pct|round(0) }}" aria-label="{{ r.nome }}"><i style="width:{{ [r.pct, 1.5]|max }}%;background:{{ cor }}"></i></div>
+        <div class="f-barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.pct|round(0) }}" aria-label="{{ r.titulo }}">
+          <i style="width:{{ [[r.pct, 100]|min, 1.5]|max|round(1) }}%"></i>
+          <span class="f-marca" style="left:{{ p.regras_pct.atencao }}%" title="atenção a partir de {{ p.regras_pct.atencao|int }}%"></span>
+          <span class="f-marca forte" style="left:{{ p.regras_pct.critico }}%" title="crítico a partir de {{ p.regras_pct.critico|int }}%"></span>
+        </div>
         {% endif %}
+        <div class="f-rec-base">
+          <span><b>{{ r.usado|medida(r.unidade) }}</b> usados{% if r.limite %} de {{ r.limite|medida(r.unidade) }}{% endif %}</span>
+          {% if r.sobra is not none %}<span>{{ 'sobram' if r.sobra >= 0 else 'passou' }} <b>{{ (r.sobra|abs)|medida(r.unidade) }}</b></span>{% endif %}
+        </div>
+        {% if r.nivel %}<span class="f-rec-status {{ r.nivel }}">{{ 'tranquilo' if r.nivel == 'ok' else ('atenção' if r.nivel == 'atencao' else 'crítico') }}</span>{% endif %}
+        <span class="f-rec-mais">histórico</span>
       </summary>
       <div class="historico">
         {% if det.historico %}
-        <svg viewBox="0 0 120 28" preserveAspectRatio="none" role="img" aria-label="Histórico de {{ r.nome }}: de {{ det.pct_min }}% a {{ det.pct_max }}%">
-          <line x1="0" y1="5.6" x2="120" y2="5.6" class="linha-80"/>
-          <polyline points="{{ det.historico }}" fill="none" stroke="{{ cor }}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        <svg viewBox="0 0 120 28" preserveAspectRatio="none" role="img" aria-label="Histórico de {{ r.titulo }}: de {{ det.pct_min }}% a {{ det.pct_max }}%">
+          <line x1="0" y1="{{ 28 - p.regras_pct.atencao / 100 * 28 }}" x2="120" y2="{{ 28 - p.regras_pct.atencao / 100 * 28 }}" class="linha-80"/>
+          <polyline points="{{ det.historico }}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
         </svg>
-        <p class="sub">desde {{ det.historico_desde }} · entre {{ det.pct_min }}% e {{ det.pct_max }}% · tracejado = 80%</p>
+        <p class="sub">desde {{ det.historico_desde }} · entre {{ det.pct_min }}% e {{ det.pct_max }}% · tracejado = {{ p.regras_pct.atencao|int }}%</p>
         {% else %}
-        <p class="sub">O histórico aparece depois da segunda medição{% if det.medido_em %} (última: {{ det.medido_em }}){% endif %}.</p>
+        <p class="sub">O histórico aparece depois da segunda medição{% if r.medido_em %} (última: {{ r.medido_em }}){% endif %}.</p>
         {% endif %}
       </div>
     </details>
@@ -74,43 +114,61 @@
     <p class="vazio-linha">Nenhum recurso medido ainda. Ligue um projeto do Neon ou cadastre à mão em Editar ficha.</p>
     {% endfor %}
     {% if p.neon and p.neon.branches %}
-    <h3 class="sub-h">Branches no Neon{% if p.neon.extras_qtd %} · {{ p.neon.extras_qtd }} além da principal ({{ p.neon.extras_bytes|bytes }}){% endif %}</h3>
+    <h3 class="f-sub">Cópias do banco (branches)</h3>
+    <p class="f-nota">A principal é a que o app usa. As outras são cópias guardadas{% if p.neon.extras_qtd %}: somam {{ p.neon.extras_bytes|bytes }}{% endif %}.</p>
     {% for b in p.neon.branches %}
-    <div class="branch"><span>{{ b.nome }}{% if b.principal %} <span class="selo">principal</span>{% endif %}{% if b.estado == 'archived' %} <span class="selo selo-apagado">arquivada</span>{% endif %}</span><span class="num">{{ b.tamanho|bytes }}</span></div>
+    <div class="f-linha"><span>{{ b.nome }}{% if b.principal %} <span class="selo">principal</span>{% elif b.estado == 'archived' %} <span class="selo selo-apagado">arquivada</span>{% else %} <span class="selo selo-apagado">cópia ativa</span>{% endif %}</span><b>{{ b.tamanho|bytes }}</b></div>
     {% endfor %}
     {% if p.neon.coletado_em %}<p class="sub">medido {{ p.neon.coletado_em }}</p>{% endif %}
     {% endif %}
   </section>
 
+  {# ── luas: endereços do app ── #}
   <section class="vidro">
-    <h2>Luas · rotas</h2>
-    {% for r in p.rotas %}
-    {% set st = ('nunca checada' if p.rotas_edicao[loop.index0].monitorar else 'só link, não monitorada') if r.ok is none else ('responde' if r.ok else 'sem resposta') %}
-    <a class="lua" href="{{ r.url }}" target="_blank" rel="noopener">
-      <span class="ponto {{ 'on' if r.ok else ('off' if r.ok is sameas false else 'nunca') }}" aria-hidden="true"></span>
-      {% set ed = p.rotas_edicao[loop.index0] %}
-      <span style="min-width:0"><span>{{ r.nome }}</span> <span class="estado {{ 'ok' if r.ok else ('critico' if r.ok is sameas false else '') }}" style="font-size:11px">{{ st }}{% if r.ok and ed.ms %} · {{ ed.ms }} ms{% endif %}</span><br><span class="url">{{ r.url }}</span></span>
-      <span class="seta" aria-hidden="true">↗</span>
-    </a>
+    <h2>Luas · onde acessar</h2>
+    <p class="f-nota">Cada lua girando em volta do planeta é um endereço deste app. Lua acesa: respondeu na última checagem, que roda a cada 5 minutos.</p>
+    {% for g in p.luas_grupos %}
+    <div class="f-bloco" data-lua="{{ g.tipo }}">
+      <div class="f-bloco-cab"><span class="f-bloco-nome">{{ g.titulo }}</span><span class="f-bloco-explica">{{ g.explica }}</span></div>
+      {% for l in g.itens %}
+      <a class="f-lua" href="{{ l.url }}" target="_blank" rel="noopener">
+        <span class="f-lua-ponto {{ l.estado }}" aria-hidden="true"></span>
+        <span class="f-lua-info"><span class="f-lua-nome">{{ l.nome }}</span><span class="f-lua-url">{{ l.url_curta }}</span></span>
+        <span class="f-lua-dir"><span class="f-lua-estado {{ l.estado }}">{{ l.texto }}</span>{% if l.checado %}<span class="f-lua-quando">checado {{ l.checado }}</span>{% endif %}</span>
+        <span class="f-lua-seta" aria-hidden="true">↗</span>
+      </a>
+      {% endfor %}
+    </div>
     {% else %}
-    <p class="vazio-linha">Sem rotas: este planeta ainda não tem endereço.</p>
+    <p class="vazio-linha">Sem endereços ainda. Em Editar ficha, cadastre onde o app abre (iPhone, PC, internet ou GitHub).</p>
     {% endfor %}
   </section>
 
+  {# ── manual de voo ── #}
   <section class="vidro">
     <h2>Manual de voo · como roda hoje</h2>
-    <p class="manual" style="margin:0">{{ p.manual or 'Ainda não escrito.' }}</p>
-    {% if p.portas %}
-    <h3 class="sub-h">Portas declaradas</h3>
-    <div class="chips">{% for porta in p.portas %}<span class="chip">:{{ porta }}</span>{% endfor %}</div>
+    <h3 class="f-sub primeiro">Passo a passo</h3>
+    {% if p.manual_passos %}
+    <ol class="f-passos">{% for linha in p.manual_passos %}<li>{{ linha }}</li>{% endfor %}</ol>
+    {% else %}
+    <p class="vazio-linha">Ainda não escrito. Em Editar ficha, conte como ligar o app e onde ele abre.</p>
     {% endif %}
-    {% if p.env_nomes %}
-    <h3 class="sub-h">Variáveis do .env · só os nomes</h3>
-    <div class="chips">{% for n in p.env_nomes %}<span class="chip chip-env">{{ n }}</span>{% endfor %}</div>
+    {% if p.portas_info %}
+    <h3 class="f-sub">Portas no PC</h3>
+    <p class="f-nota">Endereços que o código abre neste computador (127.0.0.1).</p>
+    <div class="f-portas">{% for x in p.portas_info %}<div class="f-porta"><b>{{ x.porta }}</b><span>{{ x.rota or 'declarada no código' }}</span></div>{% endfor %}</div>
+    {% endif %}
+    {% if p.env_grupos %}
+    <h3 class="f-sub">Chaves de configuração (.env)</h3>
+    <p class="f-nota">O app precisa destas chaves para funcionar. Aqui aparecem só os nomes: os valores ficam no PC e nunca são guardados nem mostrados pelo Hangar.</p>
+    {% for g in p.env_grupos %}
+    <div class="f-env"><span class="f-env-grupo">{{ g.rotulo }}</span><div class="f-env-nomes">{% for n in g.nomes %}<span>{{ n }}</span>{% endfor %}</div></div>
+    {% endfor %}
     {% endif %}
     {% if p.pasta %}
+    <h3 class="f-sub">Pasta no PC</h3>
     <div class="pasta-linha">
-      <span class="url num">{{ p.pasta }}{% if p.varrido_em %} · varrida {{ p.varrido_em }}{% endif %}</span>
+      <span class="f-pasta">{{ p.pasta }}{% if p.varrido_em %}<small>lida {{ p.varrido_em }}</small>{% endif %}</span>
       <form method="post" action="{{ url_for('central.varrer', slug=p.slug) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="botao-vidro" type="submit">Varrer pasta</button>
@@ -133,20 +191,32 @@
         <button class="remover" type="submit" aria-label="Remover missão: {{ m.texto }}">×</button>
       </form>
     </div>
+    {% else %}
+    <p class="vazio-linha">Nenhuma missão. Anote aqui o que falta fazer neste app.</p>
     {% endfor %}
     <form class="nova-missao" method="post" action="{{ url_for('central.missao_nova', slug=p.slug) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label class="sr-only" for="nova-missao">Nova missão</label>
-      <input id="nova-missao" name="texto" placeholder="Atualizar o README" maxlength="200" autocomplete="off">
+      <input id="nova-missao" name="texto" placeholder="Nova missão" maxlength="200" autocomplete="off">
       <button type="submit" class="botao-vidro">Adicionar</button>
     </form>
   </section>
 
+  {# ── registro de voo ── #}
   <section class="vidro">
     <h2>Registro de voo</h2>
-    <div class="registro">
-      {% for e in p.registro %}<p><span class="quando">{{ e.quando }}</span>{{ e.texto }}</p>{% else %}<p>Nada registrado ainda.</p>{% endfor %}
+    <p class="f-nota">Tudo o que aconteceu com este app, do mais novo para o mais antigo.</p>
+    {% for dia in p.registro_dias %}
+    <div class="f-dia">{{ dia.rotulo }}</div>
+    {% for e in dia.itens %}
+    <div class="f-ev" data-tipo="{{ e.tipo }}">
+      <span class="f-ev-hora">{{ e.hora }}</span>
+      <span class="f-ev-corpo"><span class="f-ev-tipo">{{ e.rotulo }}</span><span class="f-ev-texto">{{ e.texto }}</span></span>
     </div>
+    {% endfor %}
+    {% else %}
+    <p class="vazio-linha">Nada registrado ainda.</p>
+    {% endfor %}
   </section>
 </div>
 {% endblock %}

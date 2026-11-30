@@ -134,7 +134,7 @@ def test_tela_editar_lista_e_liga_o_neon(cliente, monkeypatch):
         "nome": "Site Dra. Julia", "cor": "#E86FA8", "status": "ativo", "neon_projeto": "curly-violet-87141553",
     }, follow_redirects=True)
     html = r.get_data(as_text=True)
-    assert "Neon · Gestao-Financeira" in html and "banco no Neon" in html
+    assert "Banco no Neon" in html and "<b>Gestao-Financeira</b>" in html and "banco no Neon" in html
 
 
 def test_tela_editar_sem_chave_explica(cliente):

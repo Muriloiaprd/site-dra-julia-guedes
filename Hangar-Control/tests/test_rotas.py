@@ -73,7 +73,7 @@ def test_missoes(cliente, app):
     mid = con.execute("SELECT id FROM missoes WHERE texto = ?", ("Missão de teste",)).fetchone()["id"]
     cliente.post(f"/central/planeta/kactus/missoes/{mid}/alternar")
     assert con.execute("SELECT feita FROM missoes WHERE id = ?", (mid,)).fetchone()["feita"] == 1
-    assert "missão cumprida" in cliente.get("/central/planeta/kactus").get_data(as_text=True)
+    assert "Missão cumprida" in cliente.get("/central/planeta/kactus").get_data(as_text=True)
     cliente.post(f"/central/planeta/kactus/missoes/{mid}/remover")
     assert con.execute("SELECT 1 FROM missoes WHERE id = ?", (mid,)).fetchone() is None
     con.close()
