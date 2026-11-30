@@ -4,9 +4,9 @@ HANGAR_MAPA.areas.push({
   n: 6,
   titulo: "Coletas automáticas",
   resumo:
-    "Uma thread no servir.py olha a cada 20 s o que está vencido e roda na ordem varredura → Git → Neon → rotas → backup. Rotas: GET em cada rota monitorada (abaixo de 500 = no ar), em paralelo, a cada 5 min. Git: commits da semana, último commit e arquivos pendentes só da pasta do projeto, a cada 1 h. Varredura: composição, nomes do .env e portas, a cada 1 h. Neon: armazenamento da branch principal, transferência e computação do mês, a cada 6 h (sem chave, confere o .env a cada minuto). Backup diário do banco do Hangar. Erro numa coleta não derruba as outras.",
+    "Uma thread no servir.py olha a cada 20 s o que está vencido e roda na ordem varredura → Git → Neon → rotas → backup. Rotas: GET em cada rota monitorada (abaixo de 500 = no ar), em paralelo, a cada 5 min. Git: commits da semana, último commit e arquivos pendentes só da pasta do projeto, a cada 1 h. Varredura: composição, nomes do .env e portas, a cada 1 h. Neon: armazenamento da branch principal, transferência e computação do mês, a cada 6 h (sem chave, confere o .env a cada minuto). Backup diário do banco do Hangar. Erro numa coleta não derruba as outras. A cada passo a agenda também confere a Energia (área 11): avisa no iPhone 5 minutos antes de um desligamento agendado e executa na hora.",
   rotas: ["(sem tela própria: estado no Controle)"],
-  arquivos: ["hangar/agenda.py", "hangar/coletores.py", "hangar/varredura.py", "hangar/neon.py", "hangar/backup.py", "hangar/segredos.py"],
+  arquivos: ["hangar/agenda.py", "hangar/coletores.py", "hangar/varredura.py", "hangar/neon.py", "hangar/backup.py", "hangar/segredos.py", "hangar/energia.py"],
   diagramas: [
     {
       titulo: "A volta da agenda",
@@ -32,6 +32,7 @@ flowchart TD
   RO --> REG
   BK --> REG
   DOM{{"Domingo 20h"}}:::ia --> RES["Resumo semanal (área 07)"]:::ok
+  T --> EN[["Energia: aviso 5 min antes e execução na hora (área 11)"]]:::calc
 `,
     },
   ],

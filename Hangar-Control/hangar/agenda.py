@@ -139,9 +139,20 @@ class Agenda(threading.Thread):
                     ok, detalhe = rodar(con, nome)
                     log.info("coleta %s: %s", nome, detalhe)
                 self.resumo_se_for_hora(con)
+                self.energia_se_for_hora(con)
                 self.parar.wait(self.passo)
         finally:
             con.close()
+
+    @staticmethod
+    def energia_se_for_hora(con: sqlite3.Connection) -> None:
+        from hangar import energia
+
+        try:
+            for linha in energia.verificar(con):
+                log.info("energia: %s", linha)
+        except Exception:  # noqa: BLE001
+            log.exception("falha na agenda da energia")
 
     @staticmethod
     def resumo_se_for_hora(con: sqlite3.Connection) -> None:

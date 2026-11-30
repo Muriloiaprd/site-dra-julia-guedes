@@ -156,6 +156,29 @@ MIGRACOES: list[str] = [
     """
     ALTER TABLE composicao ADD COLUMN fonte TEXT NOT NULL DEFAULT '';
     """,
+    # 9: aba Energia (desligar, reiniciar e suspender o PC, agendado ou repetindo)
+    """
+    CREATE TABLE energia_agendas (
+        id INTEGER PRIMARY KEY,
+        acao TEXT NOT NULL CHECK (acao IN ('desligar', 'reiniciar', 'suspender')),
+        tipo TEXT NOT NULL CHECK (tipo IN ('uma_vez', 'repetir')),
+        quando TEXT,
+        hora TEXT,
+        dias TEXT NOT NULL DEFAULT '',
+        ativa INTEGER NOT NULL DEFAULT 1,
+        pular_proxima INTEGER NOT NULL DEFAULT 0,
+        avisado_em TEXT,
+        executado_em TEXT,
+        criado_em TEXT NOT NULL
+    );
+    CREATE TABLE energia_registro (
+        id INTEGER PRIMARY KEY,
+        quando TEXT NOT NULL,
+        acao TEXT NOT NULL,
+        origem TEXT NOT NULL,
+        resultado TEXT NOT NULL
+    );
+    """,
 ]
 
 
