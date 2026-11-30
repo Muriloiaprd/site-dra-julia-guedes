@@ -54,17 +54,6 @@ def _planeta_ou_404(slug: str) -> dict:
     return p
 
 
-def _pastas_livres() -> list[str]:
-    """Pastas de primeiro nível da raiz que ainda não viraram planeta (sugestões do Novo planeta)."""
-    raiz = Path(current_app.config["HANGAR_RAIZ"])
-    usadas = {Path(r["pasta"]).name.lower() for r in conexao().execute("SELECT pasta FROM projetos") if r["pasta"]}
-    try:
-        nomes = sorted(p.name for p in raiz.iterdir() if p.is_dir() and not p.name.startswith("."))
-    except OSError:
-        return []
-    return [str(raiz / n) for n in nomes if n.lower() not in usadas]
-
-
 # ── telas ─────────────────────────────────────────────────────────
 
 
@@ -76,33 +65,6 @@ def sistema():
 @bp.get("/planeta/<slug>")
 def planeta(slug: str):
     return render_template("planeta.html", p=_planeta_ou_404(slug), demonstracao=False)
-
-
-@bp.route("/novo", methods=["GET", "POST"])
-def novo():
-    con = conexao()
-    form = request.form if request.method == "POST" else {}
-    if request.method == "POST":
-        try:
-            slug = repo.criar_projeto(
-                con,
-                form.get("nome", ""),
-                form.get("cor") or None,
-                form.get("proposito", ""),
-                pasta=form.get("pasta", ""),
-            )
-            composicao = [c for c in form.get("composicao", "").split(",") if c.strip()]
-            if composicao:
-                repo.definir_composicao(con, slug, composicao)
-            if form.get("pasta"):
-                repo.aplicar_varredura(con, slug)
-            return redirect(url_for("central.sistema", nasceu=slug))
-        except repo.ErroCadastro as e:
-            flash(str(e), "erro")
-    return render_template(
-        "novo.html", aba="novo", form=form, cores=repo.CORES, cor_sugerida=form.get("cor") or repo.proxima_cor(con),
-        pastas=_pastas_livres(),
-    )
 
 
 def _linhas(prefixo: str, campos: tuple[str, ...]) -> list[dict]:
@@ -190,21 +152,6 @@ def varrer(slug: str):
     else:
         flash("Pasta varrida: nada mudou na composição.", "ok")
     return redirect(url_for("central.planeta", slug=slug))
-
-
-@bp.get("/api/detectar")
-def api_detectar():
-    """Prévia da composição para o Novo planeta. Só pastas dentro da raiz dos projetos."""
-    from hangar import varredura
-
-    raiz = Path(current_app.config["HANGAR_RAIZ"]).resolve()
-    try:
-        pasta = Path(request.args.get("pasta", "")).resolve()
-    except OSError:
-        abort(400)
-    if not pasta.is_relative_to(raiz) or not pasta.is_dir():
-        return jsonify({"composicao": [], "ok": False})
-    return jsonify({"ok": True, "composicao": [f"{n} {v}".strip() for n, v in varredura.detectar_composicao(pasta)]})
 
 
 @bp.post("/planeta/<slug>/missoes")

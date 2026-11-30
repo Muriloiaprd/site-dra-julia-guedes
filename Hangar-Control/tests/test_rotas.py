@@ -11,7 +11,7 @@ def test_paginas_principais(cliente):
     assert cliente.get("/central/").status_code == 200
     assert cliente.get("/central/planeta/kactus").status_code == 200
     assert cliente.get("/central/planeta/kactus/editar").status_code == 200
-    assert cliente.get("/central/novo").status_code == 200
+    assert cliente.get("/central/novo").status_code == 404  # projeto novo entra só pela API
     assert cliente.get("/central/planeta/nao-existe").status_code == 404
     assert cliente.get("/central/controle").status_code == 200
 
@@ -24,21 +24,6 @@ def test_semeia_os_projetos_sem_numeros_inventados(cliente):
         assert p["recursos"] == []
         assert all(r["ok"] is None for r in p["rotas"])
         assert p["alertas"] == []
-
-
-def test_criar_planeta_pelo_formulario(cliente):
-    r = cliente.post("/central/novo", data={"nome": "Meu App", "cor": "#22B8CF", "proposito": "teste",
-                                            "composicao": "Flask, SQLite"})
-    assert r.status_code == 302
-    assert "nasceu=meu-app" in r.headers["Location"]
-    html = cliente.get("/central/planeta/meu-app").get_data(as_text=True)
-    assert "Meu App" in html and "SQLite" in html and "planeta registrado" in html
-
-
-def test_criar_sem_nome_mostra_erro(cliente):
-    r = cliente.post("/central/novo", data={"nome": "  "})
-    assert r.status_code == 200
-    assert "Dê um nome ao planeta." in r.get_data(as_text=True)
 
 
 def test_editar_ficha_rotas_e_recursos(cliente):
@@ -90,8 +75,8 @@ def test_csrf_e_origem(tmp_path):
     app = criar_app({"TESTING": True, "HANGAR_DB": str(tmp_path / "c.db"), "HANGAR_RAIZ": str(tmp_path),
                      "SECRET_KEY": "x"})
     c = app.test_client()
-    assert c.post("/central/novo", data={"nome": "Sem token"}).status_code == 400
-    assert c.post("/central/novo", data={"nome": "X"}, headers={"Origin": "https://malicioso.com"}).status_code == 403
+    assert c.post("/central/controle/regras", data={"atencao_pct": "80"}).status_code == 400
+    assert c.post("/central/controle/regras", data={"atencao_pct": "80"}, headers={"Origin": "https://malicioso.com"}).status_code == 403
 
 
 def test_pwa_e_saude(cliente):
@@ -109,16 +94,6 @@ def test_formatos():
     assert fmt_bytes(1024**3) == "1 GB"
     assert fmt_bytes(1.5 * 1024**3) == "1,5 GB"
     assert fmt_medida(48.5, "h") == "48,5 h"
-
-
-def test_api_detectar_so_dentro_da_raiz(cliente, app, tmp_path):
-    pasta = tmp_path / "proj"
-    pasta.mkdir()
-    (pasta / "requirements.txt").write_text("fastapi>=0.110\n", encoding="utf-8")
-    r = cliente.get("/central/api/detectar", query_string={"pasta": str(pasta)}).get_json()
-    assert r == {"ok": True, "composicao": ["FastAPI 0.110"]}
-    fora = cliente.get("/central/api/detectar", query_string={"pasta": r"C:\Windows"}).get_json()
-    assert fora["ok"] is False
 
 
 def test_botao_varrer(cliente, tmp_path):

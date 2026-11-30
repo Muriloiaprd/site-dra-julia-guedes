@@ -59,8 +59,7 @@ Depois de cada coleta, os alertas abrem e fecham sozinhos, e cada alerta novo vi
 
 ## Cadastrar um projeto novo
 
-- **Pela tela:** aba **Novo planeta**. Escolha a pasta; a composição é detectada sozinha.
-- **Por programa (é o que o Claude usa):**
+Não existe tela de cadastro: projeto novo entra **só pela API**, logo depois de criado (regra no `C:\Cloude Code\CLAUDE.md`). A composição é detectada sozinha a partir da pasta.
 
 ```powershell
 $t = Get-Content "C:\Cloude Code\Hangar-Control\dados\token-api.txt"

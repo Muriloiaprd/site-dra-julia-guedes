@@ -3,7 +3,7 @@
 // a cada mudança funcional do Hangar.
 HANGAR_MAPA.meta = {
   atualizado: "30/11/2026",
-  commit: "ficha clara",
+  commit: "fase 1 · sem Novo planeta",
 
   existe: [
     { existe: false, nome: "Login", detalhe: "Não tem: escuta só em 127.0.0.1 e o iPhone chega só pela tailnet. A proteção é o Origin + CSRF nos formulários e um token na API de cadastro." },
@@ -14,7 +14,7 @@ HANGAR_MAPA.meta = {
     { existe: true, nome: "Notificações no iPhone", detalhe: "Web Push: um aviso por alerta novo e o resumo semanal.", onde: "hangar/avisos.py" },
     { existe: true, nome: "Ligar sozinho com o Windows", detalhe: "Atalho Hangar Control na Inicialização (instalar_inicio.bat).", onde: "instalar_inicio.bat" },
     { existe: true, nome: "Backup", detalhe: "Cópia diária do banco do Hangar em backups/, guardando 14.", onde: "hangar/backup.py" },
-    { existe: true, nome: "Cadastro automático de projeto novo", detalhe: "API com token, usada pelo Claude a cada projeto que ele criar.", onde: "hangar/web.py:294" },
+    { existe: true, nome: "Cadastro automático de projeto novo", detalhe: "API com token, usada pelo Claude a cada projeto que ele criar.", onde: "hangar/web.py:241" },
     { existe: true, nome: "Modo lista e movimento reduzido", detalhe: "Para ler rápido ou com Reduzir movimento ligado no iPhone.", onde: "hangar/static/js/orbita.js" },
   ],
 
@@ -25,7 +25,8 @@ HANGAR_MAPA.meta = {
   ],
 
   historico: [
-    { data: "30/11/2026", commit: "ficha clara", mudanca: "Ficha do planeta reescrita em linguagem clara: composição por área com o que cada peça faz e outras opções; recursos explicados com quanto sobra; luas viram Onde acessar, agrupadas; manual em passos, portas e .env em grupos; registro por dia com etiquetas. Fonte mono saiu da ficha." },
+    { data: "30/11/2026", commit: "fase 1", mudanca: "Tela Novo planeta e GET /api/detectar saíram: projeto novo entra só pela API, com a regra escrita no CLAUDE.md da raiz. Barra de baixo com Sistema, Registro e Controle." },
+    { data: "30/11/2026", commit: "fase 1 · sem Novo planeta", mudanca: "Ficha do planeta reescrita em linguagem clara: composição por área com o que cada peça faz e outras opções; recursos explicados com quanto sobra; luas viram Onde acessar, agrupadas; manual em passos, portas e .env em grupos; registro por dia com etiquetas. Fonte mono saiu da ficha." },
     { data: "30/11/2026", commit: "fluxograma", mudanca: "Fluxograma do Hangar criado: 9 áreas (mapa geral, Sistema, Ficha, Cadastro, Registro, Controle, Coletas, Avisos, Bastidores), no mesmo visualizador do mapa do Kactus." },
     { data: "30/11/2026", commit: "f50fbf1", mudanca: "Fase 8: liga com o Windows, backup diário, fontes locais e API de cadastro." },
     { data: "30/11/2026", commit: "3673aaa", mudanca: "Fase 7: avisos no iPhone (Web Push) e resumo semanal." },
