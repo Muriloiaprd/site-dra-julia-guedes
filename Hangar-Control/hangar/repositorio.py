@@ -1,0 +1,322 @@
+"""Leitura e escrita do cadastro no SQLite, e a montagem do que as telas desenham."""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+import unicodedata
+from datetime import datetime, timedelta
+
+from hangar.orbita import Projeto, Recurso, Rota, para_sistema
+
+STATUS = ("ativo", "pausado", "arquivado")
+TIPOS_ROTA = {
+    "producao": "Produção (internet)",
+    "iphone": "iPhone (Tailscale)",
+    "local": "Local no PC",
+    "repo": "Repositório",
+    "docs": "Documentação",
+}
+UNIDADES = {"GB": 1024**3, "MB": 1024**2}  # guardadas em bytes (unidade "B")
+CORES = ["#16B67A", "#4D6FD6", "#9B5CF6", "#E86FA8", "#F2A93B", "#22B8CF", "#E8590C", "#94D82D"]
+MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+COR_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+class ErroCadastro(ValueError):  # noqa: N818 (nome em português)
+    """Dado inválido vindo de formulário; a mensagem vai para a tela."""
+
+
+def agora() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def quando_relativo(iso: str, ref: datetime | None = None) -> str:
+    ref = ref or datetime.now()
+    dt = datetime.fromisoformat(iso)
+    if dt.date() == ref.date():
+        return f"hoje {dt:%H:%M}"
+    if dt.date() == (ref - timedelta(days=1)).date():
+        return f"ontem {dt:%H:%M}"
+    texto = f"{dt.day} {MESES[dt.month - 1]}"
+    return texto if dt.year == ref.year else f"{texto} {dt.year}"
+
+
+def gerar_slug(con: sqlite3.Connection, nome: str) -> str:
+    base = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
+    base = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-") or "planeta"
+    slug, n = base, 2
+    while con.execute("SELECT 1 FROM projetos WHERE slug = ?", (slug,)).fetchone():
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+def proxima_cor(con: sqlite3.Connection) -> str:
+    usadas = {r["cor"].upper() for r in con.execute("SELECT cor FROM projetos")}
+    return next((c for c in CORES if c.upper() not in usadas), CORES[0])
+
+
+def _validar_basico(nome: str, cor: str, status: str) -> None:
+    if not nome.strip():
+        raise ErroCadastro("Dê um nome ao planeta.")
+    if len(nome) > 60:
+        raise ErroCadastro("Nome muito longo (até 60 letras).")
+    if not COR_HEX.match(cor):
+        raise ErroCadastro("Cor inválida.")
+    if status not in STATUS:
+        raise ErroCadastro("Status inválido.")
+
+
+# ── escrita ─────────────────────────────────────────────────────────
+
+
+def registrar_evento(con: sqlite3.Connection, projeto_id: int, tipo: str, texto: str, quando: str | None = None) -> None:
+    con.execute(
+        "INSERT INTO eventos (projeto_id, quando, tipo, texto) VALUES (?, ?, ?, ?)",
+        (projeto_id, quando or agora(), tipo, texto),
+    )
+
+
+def criar_projeto(
+    con: sqlite3.Connection,
+    nome: str,
+    cor: str | None = None,
+    proposito: str = "",
+    pasta: str = "",
+    repositorio: str = "",
+    manual: str = "",
+    status: str = "ativo",
+) -> str:
+    nome = nome.strip()
+    cor = cor or proxima_cor(con)
+    _validar_basico(nome, cor, status)
+    with con:
+        slug = gerar_slug(con, nome)
+        momento = agora()
+        cur = con.execute(
+            """INSERT INTO projetos (slug, nome, cor, proposito, status, pasta, repositorio, manual, criado_em, atualizado_em)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (slug, nome, cor, proposito.strip(), status, pasta.strip(), repositorio.strip(), manual.strip(), momento, momento),
+        )
+        registrar_evento(con, cur.lastrowid, "cadastro", "planeta registrado no Hangar", momento)
+    return slug
+
+
+CAMPOS_EDITAVEIS = {
+    "nome": "nome",
+    "cor": "cor",
+    "proposito": "propósito",
+    "status": "status",
+    "pasta": "pasta",
+    "repositorio": "repositório",
+    "manual": "manual de voo",
+}
+
+
+def atualizar_projeto(con: sqlite3.Connection, slug: str, campos: dict, extras: list[str] | None = None) -> list[str]:
+    """Atualiza só o que mudou e anota no registro de voo. Devolve os nomes dos campos alterados.
+
+    `extras` são outras partes da ficha que mudaram (rotas, composição...), para sair no mesmo evento.
+    """
+    atual = con.execute("SELECT * FROM projetos WHERE slug = ?", (slug,)).fetchone()
+    if atual is None:
+        raise ErroCadastro("Planeta não encontrado.")
+    novos = {k: (str(v).strip() if v is not None else "") for k, v in campos.items() if k in CAMPOS_EDITAVEIS}
+    _validar_basico(novos.get("nome", atual["nome"]), novos.get("cor", atual["cor"]), novos.get("status", atual["status"]))
+    mudou = {k: v for k, v in novos.items() if v != (atual[k] or "")}
+    extras = extras or []
+    if not mudou and not extras:
+        return []
+    with con:
+        if mudou:
+            sets = ", ".join(f"{k} = ?" for k in mudou)
+            con.execute(f"UPDATE projetos SET {sets}, atualizado_em = ? WHERE id = ?", (*mudou.values(), agora(), atual["id"]))
+        if "status" in mudou:
+            registrar_evento(con, atual["id"], "status", f"status: {atual['status']} → {mudou['status']}")
+        outros = [CAMPOS_EDITAVEIS[k] for k in mudou if k != "status"] + extras
+        if outros:
+            registrar_evento(con, atual["id"], "ficha", "ficha editada: " + ", ".join(outros))
+    return list(mudou) + extras
+
+
+def _id(con: sqlite3.Connection, slug: str) -> int:
+    linha = con.execute("SELECT id FROM projetos WHERE slug = ?", (slug,)).fetchone()
+    if linha is None:
+        raise ErroCadastro("Planeta não encontrado.")
+    return linha["id"]
+
+
+def definir_composicao(con: sqlite3.Connection, slug: str, nomes: list[str]) -> None:
+    """Troca a composição digitada à mão. As peças detectadas na pasta (Fase 3) ficam."""
+    pid = _id(con, slug)
+    limpos: list[str] = []
+    for n in nomes:
+        n = n.strip()
+        if n and n.lower() not in {x.lower() for x in limpos}:
+            limpos.append(n[:40])
+    with con:
+        detectadas = {r["nome"].lower() for r in con.execute(
+            "SELECT nome FROM composicao WHERE projeto_id = ? AND origem = 'detectada'", (pid,))}
+        con.execute("DELETE FROM composicao WHERE projeto_id = ? AND origem = 'manual'", (pid,))
+        for n in limpos:
+            if n.lower() not in detectadas:
+                con.execute("INSERT INTO composicao (projeto_id, nome, origem) VALUES (?, ?, 'manual')", (pid, n))
+
+
+def definir_rotas(con: sqlite3.Connection, slug: str, rotas: list[dict]) -> None:
+    """Troca a lista de rotas, mantendo o último estado conhecido das URLs que continuam."""
+    pid = _id(con, slug)
+    validas = []
+    for r in rotas:
+        url = (r.get("url") or "").strip()
+        if not url:
+            continue
+        if not re.match(r"^https?://", url):
+            raise ErroCadastro(f"A rota “{url}” precisa começar com http:// ou https://.")
+        tipo = r.get("tipo") or "producao"
+        if tipo not in TIPOS_ROTA:
+            raise ErroCadastro("Tipo de rota inválido.")
+        validas.append({"nome": (r.get("nome") or "").strip() or url, "url": url, "tipo": tipo,
+                        "monitorar": bool(r.get("monitorar"))})
+    with con:
+        antigas = {row["url"]: row for row in con.execute("SELECT * FROM rotas WHERE projeto_id = ?", (pid,))}
+        con.execute("DELETE FROM rotas WHERE projeto_id = ?", (pid,))
+        for ordem, r in enumerate(validas):
+            velha = antigas.get(r["url"])
+            con.execute(
+                """INSERT INTO rotas (projeto_id, nome, url, tipo, monitorar, ok, falhas_seguidas, ms, checado_em, ordem)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (pid, r["nome"], r["url"], r["tipo"], int(r["monitorar"]),
+                 velha["ok"] if velha else None, velha["falhas_seguidas"] if velha else 0,
+                 velha["ms"] if velha else None, velha["checado_em"] if velha else None, ordem),
+            )
+
+
+def _numero(texto: str | float | None, campo: str) -> float | None:
+    if texto is None or str(texto).strip() == "":
+        return None
+    try:
+        return float(str(texto).replace(",", "."))
+    except ValueError as e:
+        raise ErroCadastro(f"“{texto}” não é um número ({campo}).") from e
+
+
+def definir_recursos_manuais(con: sqlite3.Connection, slug: str, recursos: list[dict]) -> None:
+    """Recursos que você mede à mão. Os automáticos (Neon, Vercel) chegam na Fase 5."""
+    pid = _id(con, slug)
+    validos = []
+    for r in recursos:
+        nome = (r.get("nome") or "").strip()
+        usado = _numero(r.get("usado"), nome or "usado")
+        if not nome and usado is None:
+            continue
+        if not nome:
+            raise ErroCadastro("Todo recurso precisa de um nome.")
+        unidade = (r.get("unidade") or "GB").strip() or "GB"
+        limite = _numero(r.get("limite"), f"limite de {nome}")
+        fator = UNIDADES.get(unidade)
+        if fator:
+            usado = (usado or 0) * fator
+            limite = limite * fator if limite is not None else None
+            unidade = "B"
+        validos.append((nome[:40], usado or 0, limite, unidade[:8]))
+    with con:
+        con.execute("DELETE FROM recursos WHERE projeto_id = ? AND tipo = 'manual'", (pid,))
+        momento = agora()
+        for ordem, (nome, usado, limite, unidade) in enumerate(validos):
+            con.execute(
+                """INSERT INTO recursos (projeto_id, nome, tipo, usado, limite, unidade, medido_em, ordem)
+                   VALUES (?, ?, 'manual', ?, ?, ?, ?, ?)""",
+                (pid, nome, usado, limite, unidade, momento, ordem),
+            )
+
+
+def adicionar_missao(con: sqlite3.Connection, slug: str, texto: str) -> None:
+    texto = texto.strip()
+    if not texto:
+        raise ErroCadastro("Escreva a missão.")
+    pid = _id(con, slug)
+    with con:
+        con.execute("INSERT INTO missoes (projeto_id, texto, criado_em) VALUES (?, ?, ?)", (pid, texto[:200], agora()))
+
+
+def alternar_missao(con: sqlite3.Connection, slug: str, missao_id: int) -> bool:
+    pid = _id(con, slug)
+    m = con.execute("SELECT * FROM missoes WHERE id = ? AND projeto_id = ?", (missao_id, pid)).fetchone()
+    if m is None:
+        raise ErroCadastro("Missão não encontrada.")
+    feita = not m["feita"]
+    with con:
+        con.execute("UPDATE missoes SET feita = ?, feita_em = ? WHERE id = ?", (int(feita), agora() if feita else None, m["id"]))
+        if feita:
+            registrar_evento(con, pid, "missao", f"missão cumprida: {m['texto']}")
+    return feita
+
+
+def remover_missao(con: sqlite3.Connection, slug: str, missao_id: int) -> None:
+    pid = _id(con, slug)
+    with con:
+        con.execute("DELETE FROM missoes WHERE id = ? AND projeto_id = ?", (missao_id, pid))
+
+
+def excluir_projeto(con: sqlite3.Connection, slug: str) -> None:
+    with con:
+        con.execute("DELETE FROM projetos WHERE slug = ?", (slug,))
+
+
+# ── leitura ─────────────────────────────────────────────────────────
+
+
+def _projeto_orbital(row: sqlite3.Row, rotas: list[sqlite3.Row], recursos: list[sqlite3.Row]) -> Projeto:
+    rec = [Recurso(r["nome"], r["usado"], r["limite"], r["unidade"]) for r in recursos]
+    banco = next((r for r in recursos if r["unidade"] == "B" and r["nome"].lower().startswith("armazenamento")), None)
+    return Projeto(
+        slug=row["slug"],
+        nome=row["nome"],
+        cor=row["cor"],
+        proposito=row["proposito"],
+        arquivado=row["status"] == "arquivado",
+        pausado=row["status"] == "pausado",
+        bytes_banco=int(banco["usado"]) if banco else None,
+        commits_7d=row["commits_7d"],
+        dias_sem_commit=row["dias_sem_commit"],
+        recursos=rec,
+        rotas=[Rota(r["nome"], r["url"], r["tipo"], bool(r["monitorar"]),
+                    None if r["ok"] is None else bool(r["ok"])) for r in rotas],
+    )
+
+
+def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool) -> dict:
+    pid = row["id"]
+    rotas = con.execute("SELECT * FROM rotas WHERE projeto_id = ? ORDER BY ordem, id", (pid,)).fetchall()
+    recursos = con.execute("SELECT * FROM recursos WHERE projeto_id = ? ORDER BY ordem, id", (pid,)).fetchall()
+    d = para_sistema(_projeto_orbital(row, rotas, recursos))
+    d.update({"id": pid, "status": row["status"], "pasta": row["pasta"], "repositorio": row["repositorio"]})
+    comp = con.execute("SELECT nome, versao, origem FROM composicao WHERE projeto_id = ? ORDER BY origem, nome COLLATE NOCASE",
+                       (pid,)).fetchall()
+    d["composicao"] = [f"{c['nome']} {c['versao']}".strip() for c in comp]
+    if completo:
+        d["composicao_manual"] = [c["nome"] for c in comp if c["origem"] == "manual"]
+        d["manual"] = row["manual"]
+        d["missoes"] = [dict(m) for m in con.execute(
+            "SELECT id, texto, feita FROM missoes WHERE projeto_id = ? ORDER BY feita, id", (pid,))]
+        d["registro"] = [{"quando": quando_relativo(e["quando"]), "texto": e["texto"], "tipo": e["tipo"]}
+                         for e in con.execute(
+                             "SELECT * FROM eventos WHERE projeto_id = ? ORDER BY quando DESC, id DESC LIMIT 30", (pid,))]
+        d["rotas_edicao"] = [dict(r) for r in rotas]
+        d["recursos_manuais"] = [dict(r) for r in recursos if r["tipo"] == "manual"]
+    return d
+
+
+def listar(con: sqlite3.Connection) -> list[dict]:
+    rows = con.execute("SELECT * FROM projetos ORDER BY criado_em, id").fetchall()
+    return [_montar(con, r, completo=False) for r in rows]
+
+
+def obter(con: sqlite3.Connection, slug: str) -> dict | None:
+    row = con.execute("SELECT * FROM projetos WHERE slug = ?", (slug,)).fetchone()
+    return _montar(con, row, completo=True) if row else None
+
+
+def vazio(con: sqlite3.Connection) -> bool:
+    return con.execute("SELECT 1 FROM projetos LIMIT 1").fetchone() is None

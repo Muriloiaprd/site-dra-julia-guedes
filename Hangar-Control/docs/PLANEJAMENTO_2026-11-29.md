@@ -2,7 +2,12 @@
 
 > Planejamento de 2026-11-29. Porta local definida: **5055** (a 5050 já tem um serviço UDP nesta máquina).
 >
-> **Andamento (2026-11-29):** Fase 0 feita: servidor na 5055 e `/central` publicado na 8443, com o Controle intacto na raiz. Fase 1 feita, aguardando sua aprovação no iPhone: motor orbital com dados de demonstração, ficha com anéis e luas, modo lista e movimento reduzido. Fontes ainda pelo Google Fonts: falta autorização para baixar e salvar localmente.
+> **Andamento (2026-11-29):**
+> - Fase 0 feita: servidor na 5055 e `/central` publicado na 8443, com o Controle intacto na raiz.
+> - Fase 1 feita e aprovada: motor orbital, ficha com anéis e luas, modo lista, movimento reduzido.
+> - Fase 2 feita: cadastro em SQLite (`dados/hangar.db`, fora do Git) com os 4 projetos atuais semeados, só com dados de cadastro e sem números inventados. Novo planeta (com animação de nascimento), Editar ficha (rotas, recursos à mão, composição, manual, status), missões clicáveis, registro de voo automático, exclusão com confirmação, CSRF e conferência de Origin.
+> - Regra ajustada na Fase 2: só rota de **produção** (internet) "cai" e gera alerta. Serviço do PC (iPhone/local) desligado aparece como "desligado", sem alerta, e a órbita interna passa a ser "no ar agora".
+> - Pendente: as fontes ainda vêm do Google Fonts (falta autorização para baixar).
 
 ## Contexto
 Seus projetos (Kactus, Mago das Finanças, Dunilo.GG, Site Dra. Julia) estão espalhados: banco no Neon, deploy na Vercel, portas do Tailscale. Não existe um lugar que diga, de cada um, o que é, com o que foi feito, onde acessa, como roda hoje e se está faltando recurso. O **Hangar Control** junta tudo isso num só lugar. Os números vêm sozinhos quando dá, e os avisos chegam na tela e no iPhone.

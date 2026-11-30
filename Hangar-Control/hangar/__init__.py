@@ -7,14 +7,26 @@ porta 8443 do Tailscale (a raiz da 8443 é do Kactus Controle):
 
 from __future__ import annotations
 
-from datetime import datetime
+import os
+import secrets
+from pathlib import Path
 
-from flask import Blueprint, Flask, abort, jsonify, redirect, render_template, send_from_directory
+from flask import Flask, abort, g, redirect, request
+from flask_wtf.csrf import CSRFProtect
 
-from hangar import demo
-from hangar.orbita import para_sistema, placar
+from hangar import db, seed
 
 PREFIXO = "/central"
+PASTA_PROJETO = Path(__file__).resolve().parent.parent
+ORIGENS_PADRAO = {
+    "http://127.0.0.1:5055",
+    "http://localhost:5055",
+    "http://127.0.0.1:5056",
+    "http://localhost:5056",
+    "https://murilo.tailf0dcb1.ts.net:8443",
+}
+
+csrf = CSRFProtect()
 
 
 def fmt_bytes(b: float | None) -> str:
@@ -30,74 +42,79 @@ def fmt_bytes(b: float | None) -> str:
     return f"{texto} {unidades[i]}"
 
 
-def _sistema() -> dict:
-    planetas = [para_sistema(p) for p in demo.projetos()]
-    for p in planetas:
-        p.update({k: v for k, v in demo.DETALHES.get(p["slug"], {}).items()})
-    return {
-        "demonstracao": True,
-        "coletado_em": datetime.now().isoformat(timespec="seconds"),
-        "planetas": planetas,
-        "placar": placar(planetas),
-        "alertas": [
-            {"slug": p["slug"], "nome": p["nome"], "cor": p["cor"], **a} for p in planetas for a in p["alertas"]
-        ],
-    }
+def fmt_medida(valor: float | None, unidade: str = "B") -> str:
+    if valor is None:
+        return "–"
+    if unidade == "B":
+        return fmt_bytes(valor)
+    texto = f"{valor:.0f}" if valor == int(valor) else f"{valor:.1f}".replace(".", ",")
+    return f"{texto} {unidade}".strip()
 
 
-def criar_app() -> Flask:
+def _segredo(pasta_dados: Path) -> str:
+    """Chave das sessões/CSRF: gerada uma vez e guardada fora do Git (dados/)."""
+    arquivo = pasta_dados / "segredo.txt"
+    if arquivo.exists():
+        return arquivo.read_text(encoding="utf-8").strip()
+    pasta_dados.mkdir(parents=True, exist_ok=True)
+    chave = secrets.token_hex(32)
+    arquivo.write_text(chave, encoding="utf-8")
+    return chave
+
+
+def conexao():
+    """Uma conexão SQLite por requisição (o waitress atende em várias threads)."""
+    from flask import current_app
+
+    if "con" not in g:
+        g.con = db.conectar(current_app.config["HANGAR_DB"])
+    return g.con
+
+
+def criar_app(config: dict | None = None) -> Flask:
     app = Flask(__name__, static_folder=None)
-    app.jinja_env.filters["bytes"] = fmt_bytes
-    bp = Blueprint(
-        "central",
-        __name__,
-        url_prefix=PREFIXO,
-        static_folder="static",
-        static_url_path="/static",
-        template_folder="templates",
+    pasta_dados = Path(os.environ.get("HANGAR_DADOS", PASTA_PROJETO / "dados"))
+    app.config.update(
+        HANGAR_DB=str(pasta_dados / "hangar.db"),
+        HANGAR_RAIZ=os.environ.get("HANGAR_RAIZ", str(PASTA_PROJETO.parent)),
+        HANGAR_SEMEAR=True,
+        HANGAR_ORIGENS=ORIGENS_PADRAO | set(filter(None, os.environ.get("HANGAR_ORIGENS", "").split(","))),
+        WTF_CSRF_TIME_LIMIT=None,  # o app fica aberto no iPhone por dias
     )
+    if config:
+        app.config.update(config)
+    if not app.config.get("SECRET_KEY"):
+        app.config["SECRET_KEY"] = _segredo(Path(app.config["HANGAR_DB"]).parent)
 
-    @bp.get("/")
-    def sistema():
-        return render_template("sistema.html")
+    app.jinja_env.filters["bytes"] = fmt_bytes
+    app.jinja_env.filters["medida"] = fmt_medida
 
-    @bp.get("/planeta/<slug>")
-    def planeta(slug: str):
-        dados = _sistema()
-        p = next((x for x in dados["planetas"] if x["slug"] == slug), None)
-        if p is None:
-            abort(404)
-        return render_template("planeta.html", p=p, demonstracao=dados["demonstracao"])
+    if app.config["HANGAR_SEMEAR"]:
+        con = db.conectar(app.config["HANGAR_DB"])
+        try:
+            seed.semear(con, Path(app.config["HANGAR_RAIZ"]))
+        finally:
+            con.close()
 
-    @bp.get("/em-breve/<nome>")
-    def em_breve(nome: str):
-        fases = {"registro": ("Registro de voo", 4), "novo": ("Novo planeta", 2), "controle": ("Controle", 6)}
-        if nome not in fases:
-            abort(404)
-        titulo, fase = fases[nome]
-        return render_template("em_breve.html", titulo=titulo, fase=fase, aba=nome)
+    @app.before_request
+    def conferir_origem():
+        # O Tailscale entrega tudo como 127.0.0.1; a defesa contra outra página mandando
+        # formulário é o Origin (além do token CSRF). Sem Origin = curl/teste local.
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            origem = request.headers.get("Origin")
+            mesma = f"{request.scheme}://{request.host}"
+            if origem and origem != mesma and origem not in app.config["HANGAR_ORIGENS"]:
+                abort(403)
 
-    @bp.get("/api/sistema")
-    def api_sistema():
-        return jsonify(_sistema())
+    csrf.init_app(app)  # depois da conferência de origem, que é mais barata e vem primeiro
 
-    @bp.get("/saude")
-    def saude():
-        return jsonify({"ok": True})
+    @app.teardown_appcontext
+    def fechar(_erro):
+        con = g.pop("con", None)
+        if con is not None:
+            con.close()
 
-    @bp.get("/manifest.webmanifest")
-    def manifest():
-        resp = send_from_directory(bp.static_folder, "manifest.webmanifest")
-        resp.mimetype = "application/manifest+json"
-        return resp
-
-    @bp.get("/sw.js")
-    def service_worker():
-        # servido em /central/sw.js para o escopo ser /central/
-        resp = send_from_directory(bp.static_folder, "js/sw.js")
-        resp.headers["Cache-Control"] = "no-cache"
-        resp.headers["Service-Worker-Allowed"] = f"{PREFIXO}/"
-        return resp
+    from hangar.web import bp
 
     app.register_blueprint(bp)
 
@@ -108,4 +125,4 @@ def criar_app() -> Flask:
     return app
 
 
-app = criar_app()
+app = criar_app() if os.environ.get("HANGAR_SEM_APP") != "1" else None

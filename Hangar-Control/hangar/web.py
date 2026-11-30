@@ -1,0 +1,217 @@
+"""Telas e API do Hangar (tudo debaixo de /central)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
+
+from hangar import conexao
+from hangar import repositorio as repo
+from hangar.orbita import placar
+
+bp = Blueprint(
+    "central",
+    __name__,
+    url_prefix="/central",
+    static_folder="static",
+    static_url_path="/static",
+    template_folder="templates",
+)
+
+
+def _sistema() -> dict:
+    planetas = repo.listar(conexao())
+    return {
+        "demonstracao": False,
+        "coletado_em": datetime.now().isoformat(timespec="seconds"),
+        "planetas": planetas,
+        "placar": placar(planetas),
+        "alertas": [
+            {"slug": p["slug"], "nome": p["nome"], "cor": p["cor"], **a} for p in planetas for a in p["alertas"]
+        ],
+    }
+
+
+def _planeta_ou_404(slug: str) -> dict:
+    p = repo.obter(conexao(), slug)
+    if p is None:
+        abort(404)
+    return p
+
+
+def _pastas_livres() -> list[str]:
+    """Pastas de primeiro nível da raiz que ainda não viraram planeta (sugestões do Novo planeta)."""
+    raiz = Path(current_app.config["HANGAR_RAIZ"])
+    usadas = {Path(r["pasta"]).name.lower() for r in conexao().execute("SELECT pasta FROM projetos") if r["pasta"]}
+    try:
+        nomes = sorted(p.name for p in raiz.iterdir() if p.is_dir() and not p.name.startswith("."))
+    except OSError:
+        return []
+    return [str(raiz / n) for n in nomes if n.lower() not in usadas]
+
+
+# ── telas ─────────────────────────────────────────────────────────
+
+
+@bp.get("/")
+def sistema():
+    return render_template("sistema.html", nasceu=request.args.get("nasceu", ""))
+
+
+@bp.get("/planeta/<slug>")
+def planeta(slug: str):
+    return render_template("planeta.html", p=_planeta_ou_404(slug), demonstracao=False)
+
+
+@bp.route("/novo", methods=["GET", "POST"])
+def novo():
+    con = conexao()
+    form = request.form if request.method == "POST" else {}
+    if request.method == "POST":
+        try:
+            slug = repo.criar_projeto(
+                con,
+                form.get("nome", ""),
+                form.get("cor") or None,
+                form.get("proposito", ""),
+                pasta=form.get("pasta", ""),
+            )
+            composicao = [c for c in form.get("composicao", "").split(",") if c.strip()]
+            if composicao:
+                repo.definir_composicao(con, slug, composicao)
+            return redirect(url_for("central.sistema", nasceu=slug))
+        except repo.ErroCadastro as e:
+            flash(str(e), "erro")
+    return render_template(
+        "novo.html", aba="novo", form=form, cores=repo.CORES, cor_sugerida=form.get("cor") or repo.proxima_cor(con),
+        pastas=_pastas_livres(),
+    )
+
+
+def _linhas(prefixo: str, campos: tuple[str, ...]) -> list[dict]:
+    """Lê campos numerados do formulário: rota-0-nome, rota-0-url, rota-1-nome..."""
+    linhas = []
+    for i in range(50):
+        if not any(f"{prefixo}-{i}-{c}" in request.form for c in campos):
+            break
+        linhas.append({c: request.form.get(f"{prefixo}-{i}-{c}", "") for c in campos})
+    return linhas
+
+
+@bp.route("/planeta/<slug>/editar", methods=["GET", "POST"])
+def editar(slug: str):
+    con = conexao()
+    p = _planeta_ou_404(slug)
+    if request.method == "POST":
+        try:
+            antes = (p["composicao_manual"], p["rotas_edicao"], p["recursos_manuais"])
+            repo.definir_composicao(con, slug, request.form.get("composicao", "").split(","))
+            repo.definir_rotas(con, slug, _linhas("rota", ("nome", "url", "tipo", "monitorar")))
+            repo.definir_recursos_manuais(con, slug, _linhas("rec", ("nome", "usado", "limite", "unidade")))
+            depois = repo.obter(con, slug)
+            extras = []
+            if antes[0] != depois["composicao_manual"]:
+                extras.append("composição")
+            chave_rota = lambda rs: [(r["nome"], r["url"], r["tipo"], r["monitorar"]) for r in rs]  # noqa: E731
+            if chave_rota(antes[1]) != chave_rota(depois["rotas_edicao"]):
+                extras.append("rotas")
+            chave_rec = lambda rs: [(r["nome"], r["usado"], r["limite"], r["unidade"]) for r in rs]  # noqa: E731
+            if chave_rec(antes[2]) != chave_rec(depois["recursos_manuais"]):
+                extras.append("recursos")
+            campos = {k: request.form.get(k, "") for k in repo.CAMPOS_EDITAVEIS}
+            repo.atualizar_projeto(con, slug, campos, extras)
+            flash("Ficha salva.", "ok")
+            return redirect(url_for("central.planeta", slug=slug))
+        except repo.ErroCadastro as e:
+            flash(str(e), "erro")
+            p = repo.obter(con, slug)
+    return render_template(
+        "editar.html", p=p, cores=repo.CORES, status=repo.STATUS, tipos=repo.TIPOS_ROTA,
+        unidades=["GB", "MB", "h", "%", "un"],
+    )
+
+
+@bp.post("/planeta/<slug>/excluir")
+def excluir(slug: str):
+    p = _planeta_ou_404(slug)
+    if request.form.get("confirmacao", "").strip() != p["nome"]:
+        flash(f"Para excluir, digite o nome exato: {p['nome']}", "erro")
+        return redirect(url_for("central.editar", slug=slug))
+    repo.excluir_projeto(conexao(), slug)
+    flash(f"{p['nome']} saiu do sistema.", "ok")
+    return redirect(url_for("central.sistema"))
+
+
+@bp.post("/planeta/<slug>/missoes")
+def missao_nova(slug: str):
+    try:
+        repo.adicionar_missao(conexao(), slug, request.form.get("texto", ""))
+    except repo.ErroCadastro as e:
+        flash(str(e), "erro")
+    return redirect(url_for("central.planeta", slug=slug) + "#missoes")
+
+
+@bp.post("/planeta/<slug>/missoes/<int:missao_id>/alternar")
+def missao_alternar(slug: str, missao_id: int):
+    try:
+        repo.alternar_missao(conexao(), slug, missao_id)
+    except repo.ErroCadastro as e:
+        flash(str(e), "erro")
+    return redirect(url_for("central.planeta", slug=slug) + "#missoes")
+
+
+@bp.post("/planeta/<slug>/missoes/<int:missao_id>/remover")
+def missao_remover(slug: str, missao_id: int):
+    repo.remover_missao(conexao(), slug, missao_id)
+    return redirect(url_for("central.planeta", slug=slug) + "#missoes")
+
+
+@bp.get("/em-breve/<nome>")
+def em_breve(nome: str):
+    fases = {"registro": ("Registro de voo", 4), "controle": ("Controle", 6)}
+    if nome not in fases:
+        abort(404)
+    titulo, fase = fases[nome]
+    return render_template("em_breve.html", titulo=titulo, fase=fase, aba=nome)
+
+
+# ── API e PWA ─────────────────────────────────────────────────────
+
+
+@bp.get("/api/sistema")
+def api_sistema():
+    return jsonify(_sistema())
+
+
+@bp.get("/saude")
+def saude():
+    return jsonify({"ok": True})
+
+
+@bp.get("/manifest.webmanifest")
+def manifest():
+    resp = send_from_directory(bp.static_folder, "manifest.webmanifest")
+    resp.mimetype = "application/manifest+json"
+    return resp
+
+
+@bp.get("/sw.js")
+def service_worker():
+    # servido em /central/sw.js para o escopo ser /central/
+    resp = send_from_directory(bp.static_folder, "js/sw.js")
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["Service-Worker-Allowed"] = "/central/"
+    return resp

@@ -76,3 +76,26 @@ def test_rota_local_desligada_nao_e_queda():
     assert d["alertas"] == []
     assert d["estado"] == "desligado"
     assert d["orbita"] == ORBITA_LOCAL
+
+
+def test_servico_do_pc_ligado_fica_na_orbita_interna_e_desligado_nao_alerta():
+    ligado = Projeto("a", "A", "#000", rotas=[Rota("iPhone", "https://x:443", "iphone", ok=True)])
+    desligado = Projeto("b", "B", "#000", rotas=[Rota("iPhone", "https://x:10000", "iphone", ok=False)])
+    assert orbita(ligado) == ORBITA_NO_AR
+    d = para_sistema(desligado)
+    assert d["orbita"] == ORBITA_LOCAL
+    assert d["estado"] == "desligado"
+    assert d["alertas"] == []
+
+
+def test_pausado_vai_para_fora_sem_alerta():
+    p = Projeto("a", "A", "#000", pausado=True, dias_sem_commit=90)
+    d = para_sistema(p)
+    assert d["orbita"] == ORBITA_PARADO
+    assert d["estado"] == "pausado"
+    assert d["alertas"] == []
+
+
+def test_placar_nao_conta_quieto_como_parado():
+    quieto = para_sistema(Projeto("q", "Q", "#000", commits_7d=0, dias_sem_commit=5))
+    assert placar([quieto]) == {"girando": 0, "caiu": 0, "parado": 0}

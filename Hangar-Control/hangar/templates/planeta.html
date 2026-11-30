@@ -2,7 +2,10 @@
 {% block titulo %}Hangar · {{ p.nome }}{% endblock %}
 {% set classe = 'critico' if p.halo == 'critico' else ('atencao' if p.halo == 'atencao' else ('ok' if p.estado == 'no ar' else '')) %}
 {% block conteudo %}
-<a class="voltar" href="{{ url_for('central.sistema') }}">‹ Sistema</a>
+<div class="barra-topo">
+  <a class="voltar" href="{{ url_for('central.sistema') }}">‹ Sistema</a>
+  <a class="botao-vidro" href="{{ url_for('central.editar', slug=p.slug) }}">Editar ficha</a>
+</div>
 
 <div class="cena-planeta">
   <svg id="cena" viewBox="-160 -105 320 210" role="img" aria-label="{{ p.nome }} com {{ p.recursos|length }} anéis de recurso e {{ p.rotas|length }} luas"></svg>
@@ -10,7 +13,7 @@
 
 <h1 class="titulo-planeta">{{ p.nome }}</h1>
 <span class="estado-pill {{ classe }}">{{ p.estado }}</span>
-{% if demonstracao %}<p class="aviso-demo">Dados de demonstração. O cadastro de verdade chega na Fase 2.</p>{% endif %}
+{% if p.status != 'ativo' %}<span class="estado-pill">{{ p.status }}</span>{% endif %}
 
 <div style="margin-top:16px">
   {% if p.alertas %}
@@ -24,12 +27,14 @@
 
   <section class="vidro">
     <h2>Propósito</h2>
-    <p style="margin:0">{{ p.proposito }}</p>
+    <p style="margin:0">{{ p.proposito or 'Sem descrição ainda.' }}</p>
   </section>
 
   <section class="vidro">
     <h2>Composição</h2>
+    {% if p.composicao %}
     <div class="chips">{% for t in p.composicao %}<span class="chip" style="border-color:{{ p.cor }}66">{{ t }}</span>{% endfor %}</div>
+    {% else %}<p class="vazio-linha">Nenhuma tecnologia cadastrada.</p>{% endif %}
   </section>
 
   <section class="vidro">
@@ -37,43 +42,63 @@
     {% for r in p.recursos %}
     {% set cor = '#E2392C' if r.pct and r.pct >= 95 else ('#D9B66A' if r.pct and r.pct >= 80 else p.cor) %}
     <div class="medida">
-      <div class="cab"><span>{{ r.nome }}</span><span class="num">{{ r.usado|bytes }} / {{ r.limite|bytes }}</span></div>
-      <div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.pct|round(0) if r.pct is not none else 0 }}" aria-label="{{ r.nome }}"><i style="width:{{ [r.pct or 0, 1.5]|max }}%;background:{{ cor }}"></i></div>
+      <div class="cab"><span>{{ r.nome }}</span><span class="num">{{ r.usado|medida(r.unidade) }}{% if r.limite %} / {{ r.limite|medida(r.unidade) }}{% endif %}</span></div>
+      {% if r.pct is not none %}
+      <div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.pct|round(0) }}" aria-label="{{ r.nome }}"><i style="width:{{ [r.pct, 1.5]|max }}%;background:{{ cor }}"></i></div>
+      {% endif %}
     </div>
     {% else %}
-    <p style="margin:0;color:var(--tinta-2)">Nenhum recurso medido ainda.</p>
+    <p class="vazio-linha">Nenhum recurso medido ainda. O Neon entra sozinho na Fase 5; dá para cadastrar à mão em Editar ficha.</p>
     {% endfor %}
   </section>
 
   <section class="vidro">
     <h2>Luas · rotas</h2>
     {% for r in p.rotas %}
+    {% set st = 'nunca checada' if r.ok is none else ('responde' if r.ok else 'sem resposta') %}
     <a class="lua" href="{{ r.url }}" target="_blank" rel="noopener">
-      <span class="ponto {{ 'on' if r.ok else 'off' }}" aria-hidden="true"></span>
-      <span style="min-width:0"><span>{{ r.nome }}</span> <span class="estado {{ 'ok' if r.ok else 'critico' }}" style="font-size:11px">{{ 'responde' if r.ok else 'sem resposta' }}</span><br><span class="url">{{ r.url }}</span></span>
+      <span class="ponto {{ 'on' if r.ok else ('off' if r.ok is sameas false else 'nunca') }}" aria-hidden="true"></span>
+      <span style="min-width:0"><span>{{ r.nome }}</span> <span class="estado {{ 'ok' if r.ok else ('critico' if r.ok is sameas false else '') }}" style="font-size:11px">{{ st }}</span><br><span class="url">{{ r.url }}</span></span>
       <span class="seta" aria-hidden="true">↗</span>
     </a>
     {% else %}
-    <p style="margin:0;color:var(--tinta-2)">Sem rotas: este planeta ainda não tem endereço.</p>
+    <p class="vazio-linha">Sem rotas: este planeta ainda não tem endereço.</p>
     {% endfor %}
   </section>
 
   <section class="vidro">
     <h2>Manual de voo · como roda hoje</h2>
-    <p class="manual" style="margin:0">{{ p.manual }}</p>
+    <p class="manual" style="margin:0">{{ p.manual or 'Ainda não escrito.' }}</p>
+    {% if p.pasta %}<p class="url num" style="margin:8px 0 0">{{ p.pasta }}</p>{% endif %}
   </section>
 
-  <section class="vidro">
+  <section class="vidro" id="missoes">
     <h2>Missões · {{ p.missoes|selectattr('feita')|list|length }} de {{ p.missoes|length }}</h2>
     {% for m in p.missoes %}
-    <div class="missao {{ 'feita' if m.feita }}"><span class="caixa" aria-hidden="true">{{ '✓' if m.feita }}</span><span>{{ m.texto }}</span></div>
+    <div class="missao {{ 'feita' if m.feita }}">
+      <form method="post" action="{{ url_for('central.missao_alternar', slug=p.slug, missao_id=m.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="caixa" type="submit" aria-label="{{ 'Desmarcar' if m.feita else 'Marcar como feita' }}: {{ m.texto }}">{{ '✓' if m.feita }}</button>
+      </form>
+      <span class="texto">{{ m.texto }}</span>
+      <form method="post" action="{{ url_for('central.missao_remover', slug=p.slug, missao_id=m.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="remover" type="submit" aria-label="Remover missão: {{ m.texto }}">×</button>
+      </form>
+    </div>
     {% endfor %}
+    <form class="nova-missao" method="post" action="{{ url_for('central.missao_nova', slug=p.slug) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="sr-only" for="nova-missao">Nova missão</label>
+      <input id="nova-missao" name="texto" placeholder="Atualizar o README" maxlength="200" autocomplete="off">
+      <button type="submit" class="botao-vidro">Adicionar</button>
+    </form>
   </section>
 
   <section class="vidro">
     <h2>Registro de voo</h2>
     <div class="registro">
-      {% for e in p.registro %}<p><span class="quando">{{ e.quando }}</span>{{ e.texto }}</p>{% endfor %}
+      {% for e in p.registro %}<p><span class="quando">{{ e.quando }}</span>{{ e.texto }}</p>{% else %}<p>Nada registrado ainda.</p>{% endfor %}
     </div>
   </section>
 </div>

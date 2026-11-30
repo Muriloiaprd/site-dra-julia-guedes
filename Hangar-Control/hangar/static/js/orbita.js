@@ -70,7 +70,10 @@
         g.addEventListener("click", () => abrir(p, g));
         g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(p, g); } });
 
-        planetas.push({ p, g, raio: RAIOS[n], angulo: ANGULO_INICIAL[n] + (360 / grupo.length) * i });
+        const pl = { p, g, raio: RAIOS[n], angulo: ANGULO_INICIAL[n] + (360 / grupo.length) * i, escala: 1 };
+        // planeta recém-cadastrado nasce no sol e sai até a órbita dele
+        if (p.slug === window.HANGAR.nasceu && !reduzido) { pl.nascer = 0; pl.escala = 0; }
+        planetas.push(pl);
       });
     }
     posicionar();
@@ -79,9 +82,11 @@
   function posicionar() {
     for (const pl of planetas) {
       const a = (pl.angulo * Math.PI) / 180;
-      pl.x = Math.cos(a) * pl.raio;
-      pl.y = Math.sin(a) * pl.raio;
-      pl.g.setAttribute("transform", `translate(${pl.x.toFixed(2)} ${pl.y.toFixed(2)})`);
+      const r = pl.nascer != null ? pl.raio * pl.escala : pl.raio;
+      pl.x = Math.cos(a) * r;
+      pl.y = Math.sin(a) * r;
+      const esc = pl.escala === 1 ? "" : ` scale(${pl.escala.toFixed(3)})`;
+      pl.g.setAttribute("transform", `translate(${pl.x.toFixed(2)} ${pl.y.toFixed(2)})${esc}`);
     }
   }
 
@@ -90,7 +95,14 @@
     const dt = Math.min(0.05, (t - ultimo) / 1000);
     ultimo = t;
     fator += (alvoFator - fator) * Math.min(1, dt * 6);
-    for (const pl of planetas) pl.angulo = (pl.angulo + pl.p.velocidade * fator * dt) % 360;
+    for (const pl of planetas) {
+      pl.angulo = (pl.angulo + pl.p.velocidade * fator * dt) % 360;
+      if (pl.nascer != null) {
+        pl.nascer = Math.min(1, pl.nascer + dt / 1.6);
+        pl.escala = 1 - Math.pow(1 - pl.nascer, 3); // sai rápido do sol e desacelera ao entrar em órbita
+        if (pl.nascer >= 1) { pl.nascer = null; pl.escala = 1; }
+      }
+    }
     posicionar();
     rafId = requestAnimationFrame(quadro);
   }
@@ -186,6 +198,7 @@
     .then((r) => r.json())
     .then((dados) => {
       desenhar(dados);
+      if (window.HANGAR.nasceu) history.replaceState(null, "", location.pathname);
       desenharLista(dados);
       desenharPainel(dados);
       let salvo = "orbita";

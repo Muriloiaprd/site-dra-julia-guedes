@@ -11,7 +11,7 @@
     <button type="button" id="modo-lista" aria-pressed="false">Lista</button>
   </div>
 </header>
-<p class="aviso-demo" id="aviso-demo" hidden>Dados de demonstração. O cadastro de verdade chega na Fase 2.</p>
+<p class="aviso-demo" id="aviso-demo" hidden>Dados de demonstração.</p>
 
 <section class="orbital" id="orbital" aria-label="Sistema orbital dos projetos">
   <svg id="ceu" viewBox="-200 -200 400 400" role="img" aria-labelledby="ceu-titulo">
@@ -35,7 +35,7 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script>window.HANGAR = { api: "{{ url_for('central.api_sistema') }}", planeta: "{{ url_for('central.planeta', slug='__SLUG__') }}" };</script>
+<script>window.HANGAR = { api: "{{ url_for('central.api_sistema') }}", planeta: "{{ url_for('central.planeta', slug='__SLUG__') }}", nasceu: {{ nasceu|tojson }} };</script>
 <script src="{{ url_for('central.static', filename='js/cores.js') }}"></script>
 <script src="{{ url_for('central.static', filename='js/orbita.js') }}"></script>
 {% endblock %}

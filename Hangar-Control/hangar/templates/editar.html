@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Editar {{ p.nome }}{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="{{ url_for('central.planeta', slug=p.slug) }}">‹ {{ p.nome }}</a>
+<h1 class="titulo-planeta">Editar ficha</h1>
+
+<form class="formulario" method="post" style="margin-top:16px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <section class="vidro">
+    <h2>Identidade</h2>
+    <label for="nome">Nome</label>
+    <input id="nome" name="nome" required maxlength="60" value="{{ p.nome }}">
+
+    <label for="proposito">Do que se trata</label>
+    <textarea id="proposito" name="proposito" rows="2">{{ p.proposito }}</textarea>
+
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      {% for s in status %}<option value="{{ s }}" {% if s == p.status %}selected{% endif %}>{{ {'ativo': 'Ativo', 'pausado': 'Pausado (desligado de propósito)', 'arquivado': 'Arquivado'}[s] }}</option>{% endfor %}
+    </select>
+
+    <span class="rotulo-campo" id="cor-rotulo">Cor do planeta</span>
+    <div class="cores" role="radiogroup" aria-labelledby="cor-rotulo">
+      {% set lista_cores = cores if p.cor in cores else cores + [p.cor] %}
+      {% for c in lista_cores %}
+      <label class="cor-opcao"><input type="radio" name="cor" value="{{ c }}" {% if c == p.cor %}checked{% endif %}><span style="--c:{{ c }}"></span><span class="sr-only">{{ c }}</span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="vidro">
+    <h2>Onde mora</h2>
+    <label for="pasta">Pasta no PC</label>
+    <input id="pasta" name="pasta" value="{{ p.pasta }}">
+    <label for="repositorio">Repositório</label>
+    <input id="repositorio" name="repositorio" value="{{ p.repositorio }}" placeholder="https://github.com/voce/projeto">
+    <label for="composicao">Composição (separada por vírgula)</label>
+    <input id="composicao" name="composicao" value="{{ p.composicao_manual|join(', ') }}">
+  </section>
+
+  <section class="vidro">
+    <h2>Luas · rotas</h2>
+    <p class="dica">“Produção” é o que fica na internet: se parar de responder, vira alerta. iPhone e local são serviços do PC: desligado não é queda.</p>
+    {% set linhas = p.rotas_edicao + [{}, {}] %}
+    {% for r in linhas %}{% set i = loop.index0 %}
+    <fieldset class="linha-form">
+      <legend class="sr-only">Rota {{ i + 1 }}</legend>
+      <input name="rota-{{ i }}-nome" value="{{ r.nome or '' }}" placeholder="Nome" aria-label="Nome da rota {{ i + 1 }}">
+      <input name="rota-{{ i }}-url" value="{{ r.url or '' }}" placeholder="https://..." inputmode="url" aria-label="Endereço da rota {{ i + 1 }}">
+      <select name="rota-{{ i }}-tipo" aria-label="Tipo da rota {{ i + 1 }}">
+        {% for k, v in tipos.items() %}<option value="{{ k }}" {% if (r.tipo or 'producao') == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <label class="check"><input type="checkbox" name="rota-{{ i }}-monitorar" value="1" {% if r.monitorar is not defined or r.monitorar %}checked{% endif %}> monitorar</label>
+    </fieldset>
+    {% endfor %}
+    <p class="dica">Para apagar uma rota, deixe o endereço vazio.</p>
+  </section>
+
+  <section class="vidro">
+    <h2>Anéis · recursos medidos à mão</h2>
+    {% set linhas_rec = p.recursos_manuais + [{}] %}
+    {% for r in linhas_rec %}{% set i = loop.index0 %}
+    {% set em_gb = r.unidade == 'B' %}
+    <fieldset class="linha-form">
+      <legend class="sr-only">Recurso {{ i + 1 }}</legend>
+      <input name="rec-{{ i }}-nome" value="{{ r.nome or '' }}" placeholder="Armazenamento" aria-label="Nome do recurso {{ i + 1 }}">
+      <input name="rec-{{ i }}-usado" value="{{ ((r.usado / 1073741824)|round(3) if em_gb else r.usado) if r.usado is defined else '' }}" placeholder="usado" inputmode="decimal" aria-label="Usado do recurso {{ i + 1 }}">
+      <input name="rec-{{ i }}-limite" value="{{ ((r.limite / 1073741824)|round(3) if em_gb else r.limite) if r.limite else '' }}" placeholder="limite" inputmode="decimal" aria-label="Limite do recurso {{ i + 1 }}">
+      <select name="rec-{{ i }}-unidade" aria-label="Unidade do recurso {{ i + 1 }}">
+        {% for u in unidades %}<option value="{{ u }}" {% if (em_gb and u == 'GB') or r.unidade == u %}selected{% endif %}>{{ u }}</option>{% endfor %}
+      </select>
+    </fieldset>
+    {% endfor %}
+    <p class="dica">Um recurso chamado “Armazenamento” em GB ou MB define o tamanho do planeta.</p>
+  </section>
+
+  <section class="vidro">
+    <h2>Manual de voo · como roda hoje</h2>
+    <label class="sr-only" for="manual">Manual de voo</label>
+    <textarea id="manual" name="manual" rows="5" placeholder="Portas, comandos, onde está hospedado...">{{ p.manual }}</textarea>
+  </section>
+
+  <button class="botao-principal" type="submit">Salvar ficha</button>
+</form>
+
+<form class="vidro zona-perigo" method="post" action="{{ url_for('central.excluir', slug=p.slug) }}" style="margin-top:24px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>Excluir planeta</h2>
+  <p class="dica">Apaga a ficha, as missões e o registro de voo do Hangar. Não mexe na pasta do projeto. Para guardar sem apagar, use o status Arquivado.</p>
+  <label for="confirmacao">Digite <b>{{ p.nome }}</b> para confirmar</label>
+  <input id="confirmacao" name="confirmacao" autocomplete="off">
+  <button class="botao-perigo" type="submit">Excluir de vez</button>
+</form>
+{% endblock %}

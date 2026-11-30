@@ -22,7 +22,9 @@ ORBITA_NO_AR = 1
 ORBITA_LOCAL = 2
 ORBITA_PARADO = 3
 
-PUBLICAS = ("producao", "iphone")  # rotas que deveriam estar sempre no ar
+# Só produção (hospedada na internet) "cai". Serviço do PC (iPhone/local) desligado é escolha,
+# então vira "desligado", sem alerta.
+PUBLICAS = ("producao",)
 
 
 @dataclass
@@ -55,6 +57,7 @@ class Projeto:
     cor: str
     proposito: str = ""
     arquivado: bool = False
+    pausado: bool = False  # desligado de propósito: vai para fora, mas sem alerta de "parado"
     bytes_banco: int | None = None
     commits_7d: int = 0
     dias_sem_commit: int | None = None
@@ -82,9 +85,11 @@ def esta_parado(p: Projeto) -> bool:
 
 
 def orbita(p: Projeto) -> int:
-    if p.arquivado or esta_parado(p):
+    """Interna = no ar agora (produção ou serviço do PC respondendo); meio = desligado; fora = parado."""
+    if p.arquivado or p.pausado or esta_parado(p):
         return ORBITA_PARADO
-    if any(r.monitorar and r.tipo in PUBLICAS for r in p.rotas):
+    monitoradas = [r for r in p.rotas if r.monitorar]
+    if any(r.tipo == "producao" for r in monitoradas) or any(r.ok for r in monitoradas):
         return ORBITA_NO_AR
     return ORBITA_LOCAL
 
@@ -104,7 +109,7 @@ def alertas(p: Projeto) -> list[dict]:
             lista.append({"nivel": "critico", "texto": f"{rec.nome} em {pct:.0f}%"})
         elif pct >= ATENCAO_PCT:
             lista.append({"nivel": "atencao", "texto": f"{rec.nome} em {pct:.0f}%"})
-    if esta_parado(p) and not p.arquivado:
+    if esta_parado(p) and not (p.arquivado or p.pausado):
         lista.append({"nivel": "atencao", "texto": f"sem commit há {p.dias_sem_commit} dias"})
     return lista
 
@@ -124,13 +129,14 @@ def estado_texto(p: Projeto, lista_alertas: list[dict]) -> str:
         return "caiu"
     if p.arquivado:
         return "arquivado"
+    if p.pausado:
+        return "pausado"
     if esta_parado(p):
         return f"parado {p.dias_sem_commit}d"
     if orbita(p) == ORBITA_NO_AR:
         return "no ar"
-    locais = [r for r in p.rotas if r.monitorar and r.tipo == "local" and r.ok is not None]
-    if locais:
-        return "ligado" if any(r.ok for r in locais) else "desligado"
+    if any(r.monitorar and r.ok is False for r in p.rotas):
+        return "desligado"
     return "local"
 
 
@@ -158,7 +164,12 @@ def para_sistema(p: Projeto) -> dict:
 
 
 def placar(planetas: list[dict]) -> dict:
+    """girando = teve commit na semana; caiu = produção fora do ar; parado = na órbita de fora.
+
+    Quem não teve commit na semana mas não está parado (ex.: só sem mexer há poucos dias)
+    não entra em nenhuma das três contas.
+    """
     caiu = sum(1 for p in planetas if p["estado"] == "caiu")
-    parado = sum(1 for p in planetas if p["velocidade"] == 0 and p["estado"] != "caiu")
-    girando = sum(1 for p in planetas if p["velocidade"] > 0 and p["estado"] != "caiu")
+    parado = sum(1 for p in planetas if p["orbita"] == ORBITA_PARADO and p["estado"] != "caiu")
+    girando = sum(1 for p in planetas if p["velocidade"] > 0 and p["estado"] != "caiu" and p["orbita"] != ORBITA_PARADO)
     return {"girando": girando, "caiu": caiu, "parado": parado}

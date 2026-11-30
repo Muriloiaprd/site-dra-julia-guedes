@@ -37,6 +37,9 @@ No iPhone, abra `https://murilo.tailf0dcb1.ts.net:8443/central/` no Safari e toq
 ## Estrutura
 
 - `hangar/orbita.py`: traduz os dados de um projeto em tamanho, velocidade, órbita e halo (funções puras, testadas).
-- `hangar/demo.py`: dados de demonstração da Fase 1.
+- `hangar/db.py`: SQLite local (`dados/hangar.db`, fora do Git) com migrações por `PRAGMA user_version`.
+- `hangar/repositorio.py`: cadastro (projetos, rotas, recursos, composição, missões, registro de voo).
+- `hangar/seed.py`: primeira carga com os projetos que já existiam.
+- `hangar/web.py`: telas e API debaixo de `/central`.
 - `hangar/static/js/orbita.js`: motor do sistema orbital (SVG + requestAnimationFrame).
 - `hangar/static/js/planeta.js`: cena da ficha (anéis e luas).

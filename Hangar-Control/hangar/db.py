@@ -1,0 +1,101 @@
+"""Banco do próprio Hangar: um arquivo SQLite local (dados/hangar.db).
+
+Sem ORM: sqlite3 da biblioteca padrão. As migrações são uma lista em ordem e
+o número da última aplicada fica em PRAGMA user_version.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+MIGRACOES: list[str] = [
+    # 1: cadastro (Fase 2)
+    """
+    CREATE TABLE projetos (
+        id INTEGER PRIMARY KEY,
+        slug TEXT NOT NULL UNIQUE,
+        nome TEXT NOT NULL,
+        cor TEXT NOT NULL,
+        proposito TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'pausado', 'arquivado')),
+        pasta TEXT NOT NULL DEFAULT '',
+        repositorio TEXT NOT NULL DEFAULT '',
+        manual TEXT NOT NULL DEFAULT '',
+        commits_7d INTEGER NOT NULL DEFAULT 0,
+        dias_sem_commit INTEGER,
+        criado_em TEXT NOT NULL,
+        atualizado_em TEXT NOT NULL
+    );
+    CREATE TABLE composicao (
+        id INTEGER PRIMARY KEY,
+        projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+        nome TEXT NOT NULL,
+        versao TEXT NOT NULL DEFAULT '',
+        origem TEXT NOT NULL DEFAULT 'manual' CHECK (origem IN ('manual', 'detectada')),
+        UNIQUE (projeto_id, nome)
+    );
+    CREATE TABLE rotas (
+        id INTEGER PRIMARY KEY,
+        projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+        nome TEXT NOT NULL,
+        url TEXT NOT NULL,
+        tipo TEXT NOT NULL DEFAULT 'producao',
+        monitorar INTEGER NOT NULL DEFAULT 1,
+        ok INTEGER,
+        falhas_seguidas INTEGER NOT NULL DEFAULT 0,
+        ms INTEGER,
+        checado_em TEXT,
+        ordem INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE recursos (
+        id INTEGER PRIMARY KEY,
+        projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+        nome TEXT NOT NULL,
+        tipo TEXT NOT NULL DEFAULT 'manual',
+        usado REAL NOT NULL DEFAULT 0,
+        limite REAL,
+        unidade TEXT NOT NULL DEFAULT 'B',
+        config TEXT NOT NULL DEFAULT '{}',
+        medido_em TEXT,
+        ordem INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE missoes (
+        id INTEGER PRIMARY KEY,
+        projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+        texto TEXT NOT NULL,
+        feita INTEGER NOT NULL DEFAULT 0,
+        criado_em TEXT NOT NULL,
+        feita_em TEXT
+    );
+    CREATE TABLE eventos (
+        id INTEGER PRIMARY KEY,
+        projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+        quando TEXT NOT NULL,
+        tipo TEXT NOT NULL,
+        texto TEXT NOT NULL
+    );
+    CREATE INDEX eventos_projeto_quando ON eventos (projeto_id, quando DESC);
+    """,
+]
+
+
+def conectar(caminho: str | Path) -> sqlite3.Connection:
+    if str(caminho) != ":memory:":
+        Path(caminho).parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(caminho, timeout=10, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    con.execute("PRAGMA journal_mode = WAL")
+    migrar(con)
+    return con
+
+
+def migrar(con: sqlite3.Connection) -> int:
+    versao = con.execute("PRAGMA user_version").fetchone()[0]
+    for numero, sql in enumerate(MIGRACOES[versao:], start=versao + 1):
+        with con:
+            con.executescript(sql)
+            con.execute(f"PRAGMA user_version = {numero}")
+        versao = numero
+    return versao
