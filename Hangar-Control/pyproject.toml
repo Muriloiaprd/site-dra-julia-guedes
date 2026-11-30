@@ -1,0 +1,31 @@
+[project]
+name = "hangar-control"
+version = "0.1.0"
+description = "Hangar Control - central dos meus projetos (sistema orbital), no PC e no iPhone pelo Tailscale"
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.0",
+    "waitress>=3.0",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.7.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM"]
+ignore = ["E501"]

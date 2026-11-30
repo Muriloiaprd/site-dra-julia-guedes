@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Sistema{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1 class="marca">Hangar</h1>
+    <p class="sub" id="sub-coleta">carregando o sistema…</p>
+  </div>
+  <div class="alternar" role="group" aria-label="Modo de visualização">
+    <button type="button" id="modo-orbita" aria-pressed="true">Órbita</button>
+    <button type="button" id="modo-lista" aria-pressed="false">Lista</button>
+  </div>
+</header>
+<p class="aviso-demo" id="aviso-demo" hidden>Dados de demonstração. O cadastro de verdade chega na Fase 2.</p>
+
+<section class="orbital" id="orbital" aria-label="Sistema orbital dos projetos">
+  <svg id="ceu" viewBox="-200 -200 400 400" role="img" aria-labelledby="ceu-titulo">
+    <title id="ceu-titulo">Projetos em órbita em volta do Hangar</title>
+  </svg>
+</section>
+
+<ul class="lista" id="lista" hidden></ul>
+
+<section class="vidro atencao-card" id="atencao" hidden>
+  <h2>Precisa de você</h2>
+  <div id="atencao-itens"></div>
+</section>
+
+<section class="vidro" aria-label="Placar">
+  <div class="placar">
+    <div><b class="num" id="p-girando">–</b><span>girando</span></div>
+    <div class="caiu"><b class="num" id="p-caiu">–</b><span>caiu</span></div>
+    <div class="parado"><b class="num" id="p-parado">–</b><span>parado</span></div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>window.HANGAR = { api: "{{ url_for('central.api_sistema') }}", planeta: "{{ url_for('central.planeta', slug='__SLUG__') }}" };</script>
+<script src="{{ url_for('central.static', filename='js/cores.js') }}"></script>
+<script src="{{ url_for('central.static', filename='js/orbita.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · {{ p.nome }}{% endblock %}
+{% set classe = 'critico' if p.halo == 'critico' else ('atencao' if p.halo == 'atencao' else ('ok' if p.estado == 'no ar' else '')) %}
+{% block conteudo %}
+<a class="voltar" href="{{ url_for('central.sistema') }}">‹ Sistema</a>
+
+<div class="cena-planeta">
+  <svg id="cena" viewBox="-160 -105 320 210" role="img" aria-label="{{ p.nome }} com {{ p.recursos|length }} anéis de recurso e {{ p.rotas|length }} luas"></svg>
+</div>
+
+<h1 class="titulo-planeta">{{ p.nome }}</h1>
+<span class="estado-pill {{ classe }}">{{ p.estado }}</span>
+{% if demonstracao %}<p class="aviso-demo">Dados de demonstração. O cadastro de verdade chega na Fase 2.</p>{% endif %}
+
+<div style="margin-top:16px">
+  {% if p.alertas %}
+  <section class="vidro atencao-card">
+    <h2>Precisa de você</h2>
+    {% for a in p.alertas %}
+    <div class="alerta"><span>{{ a.texto }}</span><span class="nivel {{ a.nivel }}">{{ 'crítico' if a.nivel == 'critico' else 'atenção' }}</span></div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="vidro">
+    <h2>Propósito</h2>
+    <p style="margin:0">{{ p.proposito }}</p>
+  </section>
+
+  <section class="vidro">
+    <h2>Composição</h2>
+    <div class="chips">{% for t in p.composicao %}<span class="chip" style="border-color:{{ p.cor }}66">{{ t }}</span>{% endfor %}</div>
+  </section>
+
+  <section class="vidro">
+    <h2>Anéis · recursos</h2>
+    {% for r in p.recursos %}
+    {% set cor = '#E2392C' if r.pct and r.pct >= 95 else ('#D9B66A' if r.pct and r.pct >= 80 else p.cor) %}
+    <div class="medida">
+      <div class="cab"><span>{{ r.nome }}</span><span class="num">{{ r.usado|bytes }} / {{ r.limite|bytes }}</span></div>
+      <div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.pct|round(0) if r.pct is not none else 0 }}" aria-label="{{ r.nome }}"><i style="width:{{ [r.pct or 0, 1.5]|max }}%;background:{{ cor }}"></i></div>
+    </div>
+    {% else %}
+    <p style="margin:0;color:var(--tinta-2)">Nenhum recurso medido ainda.</p>
+    {% endfor %}
+  </section>
+
+  <section class="vidro">
+    <h2>Luas · rotas</h2>
+    {% for r in p.rotas %}
+    <a class="lua" href="{{ r.url }}" target="_blank" rel="noopener">
+      <span class="ponto {{ 'on' if r.ok else 'off' }}" aria-hidden="true"></span>
+      <span style="min-width:0"><span>{{ r.nome }}</span> <span class="estado {{ 'ok' if r.ok else 'critico' }}" style="font-size:11px">{{ 'responde' if r.ok else 'sem resposta' }}</span><br><span class="url">{{ r.url }}</span></span>
+      <span class="seta" aria-hidden="true">↗</span>
+    </a>
+    {% else %}
+    <p style="margin:0;color:var(--tinta-2)">Sem rotas: este planeta ainda não tem endereço.</p>
+    {% endfor %}
+  </section>
+
+  <section class="vidro">
+    <h2>Manual de voo · como roda hoje</h2>
+    <p class="manual" style="margin:0">{{ p.manual }}</p>
+  </section>
+
+  <section class="vidro">
+    <h2>Missões · {{ p.missoes|selectattr('feita')|list|length }} de {{ p.missoes|length }}</h2>
+    {% for m in p.missoes %}
+    <div class="missao {{ 'feita' if m.feita }}"><span class="caixa" aria-hidden="true">{{ '✓' if m.feita }}</span><span>{{ m.texto }}</span></div>
+    {% endfor %}
+  </section>
+
+  <section class="vidro">
+    <h2>Registro de voo</h2>
+    <div class="registro">
+      {% for e in p.registro %}<p><span class="quando">{{ e.quando }}</span>{{ e.texto }}</p>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.PLANETA = {{ p|tojson }};</script>
+<script src="{{ url_for('central.static', filename='js/cores.js') }}"></script>
+<script src="{{ url_for('central.static', filename='js/planeta.js') }}"></script>
+{% endblock %}
