@@ -117,6 +117,10 @@ MIGRACOES: list[str] = [
     );
     CREATE INDEX medicoes_recurso_quando ON medicoes (recurso_id, quando);
     """,
+    # 5: lembrar quem escolheu "sem Neon" (a ligação automática não religa)
+    """
+    ALTER TABLE projetos ADD COLUMN sem_neon INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

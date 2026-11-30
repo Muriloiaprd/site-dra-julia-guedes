@@ -167,3 +167,15 @@ def test_projeto_apagado_no_neon_desliga_sozinho(con):
 def test_renova_texto_usa_a_data_do_neon():
     assert neon.renova_texto("2026-12-01T00:00:00Z") == "1 dez"
     assert neon.renova_texto(None) is None
+
+
+def test_escolher_nenhum_nao_religa_sozinho(con):
+    repo.criar_projeto(con, "Kactus")
+    neon.coletar_neon(con, NeonFalso())
+    pid = con.execute("SELECT id FROM projetos").fetchone()["id"]
+    neon.vincular(con, pid, None)
+    neon.coletar_neon(con, NeonFalso())
+    assert repo.obter(con, "kactus")["neon"] is None
+    neon.vincular(con, pid, "wispy-mountain-04630520")  # religar à mão continua funcionando
+    neon.coletar_neon(con, NeonFalso())
+    assert repo.obter(con, "kactus")["neon"]["nome"] == "Kactus"

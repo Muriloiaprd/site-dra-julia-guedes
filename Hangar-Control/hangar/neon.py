@@ -125,7 +125,9 @@ def vincular(con: sqlite3.Connection, projeto_id: int, neon_id: str | None) -> N
         if not neon_id:
             con.execute("DELETE FROM neon_vinculos WHERE projeto_id = ?", (projeto_id,))
             con.execute("DELETE FROM recursos WHERE projeto_id = ? AND tipo = 'neon'", (projeto_id,))
+            con.execute("UPDATE projetos SET sem_neon = 1 WHERE id = ?", (projeto_id,))
             return
+        con.execute("UPDATE projetos SET sem_neon = 0 WHERE id = ?", (projeto_id,))
         atual = con.execute("SELECT neon_id FROM neon_vinculos WHERE projeto_id = ?", (projeto_id,)).fetchone()
         if atual and atual["neon_id"] == neon_id:
             return
@@ -191,7 +193,7 @@ def auto_vincular(con: sqlite3.Connection, projetos_neon: list[dict]) -> list[st
     por_nome = {_normalizar(p.get("name", "")): p["id"] for p in projetos_neon}
     usados = {r["neon_id"] for r in con.execute("SELECT neon_id FROM neon_vinculos")}
     for row in con.execute(
-        "SELECT id, nome, pasta FROM projetos WHERE id NOT IN (SELECT projeto_id FROM neon_vinculos)"
+        "SELECT id, nome, pasta FROM projetos WHERE sem_neon = 0 AND id NOT IN (SELECT projeto_id FROM neon_vinculos)"
     ).fetchall():
         candidatos = [_normalizar(row["nome"])]
         if row["pasta"]:
