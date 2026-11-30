@@ -41,7 +41,7 @@ flowchart TD
     { tipo: "cálculo", nome: "Desacelerar no toque", acao: "Com o dedo no céu, as órbitas vão a 15% para facilitar acertar o planeta; o alvo de toque tem no mínimo 44 px.", onde: "hangar/static/js/orbita.js:131", no: "TOQ,DEV" },
     { tipo: "botão", nome: "Tocar no planeta", acao: "Zoom de ~400 ms até o planeta e abre a ficha; com Reduzir movimento, abre direto. Teclado: Enter ou espaço.", onde: "hangar/static/js/orbita.js:116", no: "TAP,ZOOM" },
     { tipo: "card", nome: "Precisa de você", acao: "Só aparece com alerta: bolinha da cor do planeta, nome, frase e o selo crítico/atenção; toca e abre a ficha.", onde: "hangar/templates/sistema.html:29", no: "AT,PDV" },
-    { tipo: "card", nome: "Placar", acao: "girando = commit na semana; caiu = produção fora do ar; parado = órbita de fora. Quem está só quieto não entra.", onde: "hangar/orbita.py:177", no: "PLA" },
+    { tipo: "card", nome: "Placar", acao: "Os números contam de 0 até o valor na primeira carga. girando = commit na semana; caiu = produção fora do ar; parado = órbita de fora. Quem está só quieto não entra.", onde: "hangar/orbita.py:177", no: "PLA" },
     { tipo: "estado", nome: "Coleta velha", msg: "Última checagem há X: os números podem estar velhos (o servidor pode ter dormido junto com o PC).", onde: "hangar/static/js/orbita.js:175", no: "VEL,AV" },
     { tipo: "botão", nome: "Coletar agora", acao: "Roda rotas, Git e Neon na hora e sincroniza os alertas.", api: "POST /central/coletar", msg: "Coleta feita: ... · Coleta com problema: ...", onde: "hangar/web.py:183", no: "COL,PC,FL" },
     { tipo: "estado", nome: "Planeta nascendo", acao: "Depois do Novo planeta, o planeta sai do sol e cresce até a órbita em 1,6 s.", onde: "hangar/static/js/orbita.js:75", no: "NASC,NS" },

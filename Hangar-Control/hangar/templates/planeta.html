@@ -89,7 +89,7 @@
             <span class="f-rec-titulo">{{ r.titulo }}{% if r.tipo == 'neon' %} <span class="selo">Neon</span>{% elif r.tipo == 'manual' %} <span class="selo selo-apagado">à mão</span>{% endif %}</span>
             {% if r.explica %}<span class="f-rec-explica">{{ r.explica }}</span>{% endif %}
           </div>
-          {% if r.pct is not none %}<span class="f-rec-pct">{{ r.pct|round(0)|int }}<small>%</small></span>{% endif %}
+          {% if r.pct is not none %}<span class="f-rec-pct" data-contar="{{ r.pct|round(0)|int }}">{{ r.pct|round(0)|int }}<small>%</small></span>{% endif %}
         </div>
         {% if r.pct is not none %}
         <div class="f-barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.pct|round(0) }}" aria-label="{{ r.titulo }}">

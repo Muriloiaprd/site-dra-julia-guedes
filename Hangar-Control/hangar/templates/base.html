@@ -18,7 +18,9 @@
 <body>
   <main class="tela {% block pagina %}{% endblock %}">
     {% with msgs = get_flashed_messages(with_categories=true) %}
-      {% for cat, m in msgs %}<p class="flash {{ cat }}" role="{{ 'alert' if cat == 'erro' else 'status' }}">{{ m }}</p>{% endfor %}
+      {% if msgs %}<div class="ilhas">{% for cat, m in msgs %}<p class="flash ilha {{ cat }}" role="{{ 'alert' if cat == 'erro' else 'status' }}">
+        {% if cat == 'ok' %}<svg class="ilha-check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>{% else %}<span class="ilha-alerta" aria-hidden="true">!</span>{% endif %}
+        <span>{{ m }}</span></p>{% endfor %}</div>{% endif %}
     {% endwith %}
     {% block conteudo %}{% endblock %}
   </main>
@@ -44,6 +46,7 @@
       navigator.serviceWorker.register("{{ url_for('central.service_worker') }}", { scope: "/central/" }).catch(() => {});
     }
   </script>
+  <script src="{{ url_for('central.static', filename='js/efeitos.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

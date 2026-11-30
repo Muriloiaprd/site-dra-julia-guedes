@@ -156,9 +156,11 @@
   }
 
   function desenharPainel(dados) {
-    document.getElementById("p-girando").textContent = dados.placar.girando;
-    document.getElementById("p-caiu").textContent = dados.placar.caiu;
-    document.getElementById("p-parado").textContent = dados.placar.parado;
+    ["girando", "caiu", "parado"].forEach((k) => {
+      const el = document.getElementById("p-" + k);
+      el.textContent = dados.placar[k];
+      if (window.HangarEfeitos) window.HangarEfeitos.contar(el); // conta só na primeira carga
+    });
     let coleta = "sem coleta ainda";
     if (dados.coletado_em) {
       const quando = new Date(dados.coletado_em);
