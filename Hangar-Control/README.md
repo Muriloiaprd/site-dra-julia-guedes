@@ -41,5 +41,8 @@ No iPhone, abra `https://murilo.tailf0dcb1.ts.net:8443/central/` no Safari e toq
 - `hangar/repositorio.py`: cadastro (projetos, rotas, recursos, composição, missões, registro de voo).
 - `hangar/seed.py`: primeira carga com os projetos que já existiam.
 - `hangar/web.py`: telas e API debaixo de `/central`.
+- `hangar/varredura.py`: lê a pasta (composição, nomes do .env, portas).
+- `hangar/coletores.py`: Git da pasta e "está no ar?" das rotas.
+- `hangar/agenda.py`: roda as coletas em segundo plano (só no `servir.py`).
 - `hangar/static/js/orbita.js`: motor do sistema orbital (SVG + requestAnimationFrame).
 - `hangar/static/js/planeta.js`: cena da ficha (anéis e luas).

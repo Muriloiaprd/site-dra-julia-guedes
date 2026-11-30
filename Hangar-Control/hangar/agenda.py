@@ -1,0 +1,80 @@
+"""Agenda das coletas: uma thread que roda junto com o servidor de uso diário.
+
+Cada tarefa tem um intervalo; a última execução fica na tabela `coletas`, então
+reiniciar o servidor não faz tudo rodar de novo à toa (nem esquece de rodar).
+"""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+import threading
+from datetime import datetime, timedelta
+
+from hangar import coletores, db
+from hangar import repositorio as repo
+
+log = logging.getLogger("hangar.agenda")
+
+INTERVALOS = {  # segundos
+    "rotas": 5 * 60,
+    "git": 60 * 60,
+    "varredura": 60 * 60,
+}
+
+
+def _executar(con: sqlite3.Connection, nome: str) -> str:
+    if nome == "rotas":
+        return coletores.coletar_rotas(con)
+    if nome == "git":
+        return coletores.coletar_git(con)
+    if nome == "varredura":
+        return f"{repo.aplicar_varredura_todos(con)} pastas varridas"
+    raise ValueError(nome)
+
+
+def rodar(con: sqlite3.Connection, nome: str) -> tuple[bool, str]:
+    """Roda uma tarefa agora e anota em `coletas`. Erro numa coleta não derruba as outras."""
+    try:
+        detalhe, ok = _executar(con, nome), True
+    except Exception as e:  # noqa: BLE001 (registrar e seguir)
+        log.exception("coleta %s falhou", nome)
+        detalhe, ok = f"erro: {e}"[:300], False
+    with con:
+        con.execute(
+            "INSERT INTO coletas (nome, ultima_em, ok, detalhe) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(nome) DO UPDATE SET ultima_em = excluded.ultima_em, ok = excluded.ok, detalhe = excluded.detalhe",
+            (nome, repo.agora(), int(ok), detalhe),
+        )
+    return ok, detalhe
+
+
+def vencidas(con: sqlite3.Connection, ref: datetime | None = None) -> list[str]:
+    ref = ref or datetime.now()
+    ultimas = {r["nome"]: datetime.fromisoformat(r["ultima_em"]) for r in con.execute("SELECT * FROM coletas")}
+    return [n for n, seg in INTERVALOS.items() if n not in ultimas or ref - ultimas[n] >= timedelta(seconds=seg)]
+
+
+def ultima_coleta(con: sqlite3.Connection) -> str | None:
+    row = con.execute("SELECT max(ultima_em) AS m FROM coletas").fetchone()
+    return row["m"] if row else None
+
+
+class Agenda(threading.Thread):
+    def __init__(self, caminho_db: str, passo: float = 20):
+        super().__init__(name="hangar-agenda", daemon=True)
+        self.caminho_db = caminho_db
+        self.passo = passo
+        self.parar = threading.Event()
+
+    def run(self) -> None:
+        con = db.conectar(self.caminho_db)
+        try:
+            while not self.parar.is_set():
+                # varredura antes do git: o git usa a pasta, a varredura atualiza composição
+                for nome in sorted(vencidas(con), key=["varredura", "git", "rotas"].index):
+                    ok, detalhe = rodar(con, nome)
+                    log.info("coleta %s: %s", nome, detalhe)
+                self.parar.wait(self.passo)
+        finally:
+            con.close()

@@ -5,6 +5,10 @@
   <div>
     <h1 class="marca">Hangar</h1>
     <p class="sub" id="sub-coleta">carregando o sistema…</p>
+    <form method="post" action="{{ url_for('central.coletar') }}" class="form-coletar">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="link-coletar">Coletar agora</button>
+    </form>
   </div>
   <div class="alternar" role="group" aria-label="Modo de visualização">
     <button type="button" id="modo-orbita" aria-pressed="true">Órbita</button>

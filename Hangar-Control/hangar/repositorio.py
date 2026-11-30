@@ -340,7 +340,9 @@ def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool) -> dict:
     d = para_sistema(_projeto_orbital(row, rotas, recursos))
     d.update({"id": pid, "status": row["status"], "pasta": row["pasta"], "repositorio": row["repositorio"],
               "env_nomes": json.loads(row["env_nomes"]), "portas": json.loads(row["portas"]),
-              "varrido_em": quando_relativo(row["varrido_em"]) if row["varrido_em"] else None})
+              "varrido_em": quando_relativo(row["varrido_em"]) if row["varrido_em"] else None,
+              "ultimo_commit_em": quando_relativo(row["ultimo_commit_em"]) if row["ultimo_commit_em"] else None,
+              "dias_sem_commit": row["dias_sem_commit"], "pendentes": row["pendentes"]})
     comp = con.execute("SELECT nome, versao, origem FROM composicao WHERE projeto_id = ? ORDER BY origem, nome COLLATE NOCASE",
                        (pid,)).fetchall()
     d["composicao"] = [f"{c['nome']} {c['versao']}".strip() for c in comp]
@@ -365,6 +367,30 @@ def listar(con: sqlite3.Connection) -> list[dict]:
 def obter(con: sqlite3.Connection, slug: str) -> dict | None:
     row = con.execute("SELECT * FROM projetos WHERE slug = ?", (slug,)).fetchone()
     return _montar(con, row, completo=True) if row else None
+
+
+def registro_geral(con: sqlite3.Connection, limite: int = 150, ref: datetime | None = None) -> list[dict]:
+    """Eventos de todos os planetas, mais novos primeiro, agrupados por dia."""
+    ref = ref or datetime.now()
+    linhas = con.execute(
+        """SELECT e.quando, e.texto, e.tipo, p.nome, p.cor, p.slug FROM eventos e
+           JOIN projetos p ON p.id = e.projeto_id ORDER BY e.quando DESC, e.id DESC LIMIT ?""",
+        (limite,),
+    ).fetchall()
+    dias: list[dict] = []
+    for e in linhas:
+        dt = datetime.fromisoformat(e["quando"])
+        if dt.date() == ref.date():
+            rotulo = "Hoje"
+        elif dt.date() == (ref - timedelta(days=1)).date():
+            rotulo = "Ontem"
+        else:
+            rotulo = f"{dt.day} {MESES[dt.month - 1]}" + ("" if dt.year == ref.year else f" {dt.year}")
+        if not dias or dias[-1]["rotulo"] != rotulo:
+            dias.append({"rotulo": rotulo, "itens": []})
+        dias[-1]["itens"].append({"hora": f"{dt:%H:%M}", "texto": e["texto"], "tipo": e["tipo"],
+                                  "nome": e["nome"], "cor": e["cor"], "slug": e["slug"]})
+    return dias
 
 
 def vazio(con: sqlite3.Connection) -> bool:

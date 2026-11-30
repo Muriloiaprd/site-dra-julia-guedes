@@ -14,6 +14,7 @@
 <h1 class="titulo-planeta">{{ p.nome }}</h1>
 <span class="estado-pill {{ classe }}">{{ p.estado }}</span>
 {% if p.status != 'ativo' %}<span class="estado-pill">{{ p.status }}</span>{% endif %}
+{% if p.ultimo_commit_em %}<p class="sub">último commit {{ p.ultimo_commit_em }} · {{ p.commits_7d }} na semana{% if p.pendentes %} · {{ p.pendentes }} {{ 'arquivos' if p.pendentes != 1 else 'arquivo' }} sem commit{% endif %}</p>{% endif %}
 
 <div style="margin-top:16px">
   {% if p.alertas %}
@@ -55,10 +56,11 @@
   <section class="vidro">
     <h2>Luas · rotas</h2>
     {% for r in p.rotas %}
-    {% set st = 'nunca checada' if r.ok is none else ('responde' if r.ok else 'sem resposta') %}
+    {% set st = ('nunca checada' if p.rotas_edicao[loop.index0].monitorar else 'só link, não monitorada') if r.ok is none else ('responde' if r.ok else 'sem resposta') %}
     <a class="lua" href="{{ r.url }}" target="_blank" rel="noopener">
       <span class="ponto {{ 'on' if r.ok else ('off' if r.ok is sameas false else 'nunca') }}" aria-hidden="true"></span>
-      <span style="min-width:0"><span>{{ r.nome }}</span> <span class="estado {{ 'ok' if r.ok else ('critico' if r.ok is sameas false else '') }}" style="font-size:11px">{{ st }}</span><br><span class="url">{{ r.url }}</span></span>
+      {% set ed = p.rotas_edicao[loop.index0] %}
+      <span style="min-width:0"><span>{{ r.nome }}</span> <span class="estado {{ 'ok' if r.ok else ('critico' if r.ok is sameas false else '') }}" style="font-size:11px">{{ st }}{% if r.ok and ed.ms %} · {{ ed.ms }} ms{% endif %}</span><br><span class="url">{{ r.url }}</span></span>
       <span class="seta" aria-hidden="true">↗</span>
     </a>
     {% else %}

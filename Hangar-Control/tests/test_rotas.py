@@ -127,3 +127,11 @@ def test_botao_varrer(cliente, tmp_path):
     (pasta / "requirements.txt").write_text("flask==3\n", encoding="utf-8")
     r = cliente.post("/central/planeta/kactus/varrer", follow_redirects=True)
     assert "Pasta varrida" in r.get_data(as_text=True)
+
+
+def test_coletar_agora_e_registro(cliente):
+    r = cliente.post("/central/coletar", follow_redirects=True)
+    assert "Coleta feita" in r.get_data(as_text=True)
+    assert cliente.get("/central/api/sistema").get_json()["coletado_em"] is not None
+    html = cliente.get("/central/registro").get_data(as_text=True)
+    assert "Registro de voo" in html and "planeta registrado no Hangar" in html

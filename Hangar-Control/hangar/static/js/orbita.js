@@ -159,9 +159,14 @@
     document.getElementById("p-girando").textContent = dados.placar.girando;
     document.getElementById("p-caiu").textContent = dados.placar.caiu;
     document.getElementById("p-parado").textContent = dados.placar.parado;
-    const hora = new Date(dados.coletado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    document.getElementById("sub-coleta").textContent =
-      `${dados.planetas.length} planetas · coleta às ${hora}`;
+    let coleta = "sem coleta ainda";
+    if (dados.coletado_em) {
+      const quando = new Date(dados.coletado_em);
+      const hoje = new Date().toDateString() === quando.toDateString();
+      coleta = "coleta " + (hoje ? "às " : "em " + quando.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }) + " às ")
+        + quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    }
+    document.getElementById("sub-coleta").textContent = `${dados.planetas.length} planetas · ${coleta}`;
     document.getElementById("aviso-demo").hidden = !dados.demonstracao;
 
     const caixa = document.getElementById("atencao");

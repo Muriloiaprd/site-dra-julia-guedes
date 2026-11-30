@@ -83,6 +83,18 @@ MIGRACOES: list[str] = [
     ALTER TABLE projetos ADD COLUMN portas TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE projetos ADD COLUMN varrido_em TEXT;
     """,
+    # 3: coletas de Git e rotas (Fase 4)
+    """
+    ALTER TABLE projetos ADD COLUMN ultimo_commit TEXT;
+    ALTER TABLE projetos ADD COLUMN ultimo_commit_em TEXT;
+    ALTER TABLE projetos ADD COLUMN pendentes INTEGER;
+    CREATE TABLE coletas (
+        nome TEXT PRIMARY KEY,
+        ultima_em TEXT NOT NULL,
+        ok INTEGER NOT NULL,
+        detalhe TEXT NOT NULL DEFAULT ''
+    );
+    """,
 ]
 
 

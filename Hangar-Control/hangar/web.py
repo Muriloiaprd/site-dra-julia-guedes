@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 
 from flask import (
@@ -18,7 +17,7 @@ from flask import (
     url_for,
 )
 
-from hangar import conexao
+from hangar import agenda, conexao
 from hangar import repositorio as repo
 from hangar.orbita import placar
 
@@ -33,10 +32,11 @@ bp = Blueprint(
 
 
 def _sistema() -> dict:
-    planetas = repo.listar(conexao())
+    con = conexao()
+    planetas = repo.listar(con)
     return {
         "demonstracao": False,
-        "coletado_em": datetime.now().isoformat(timespec="seconds"),
+        "coletado_em": agenda.ultima_coleta(con),
         "planetas": planetas,
         "placar": placar(planetas),
         "alertas": [
@@ -211,9 +211,27 @@ def missao_remover(slug: str, missao_id: int):
     return redirect(url_for("central.planeta", slug=slug) + "#missoes")
 
 
+@bp.post("/coletar")
+def coletar():
+    """Botão "Coletar agora": rotas e Git na hora (a agenda faz sozinha no servidor diário)."""
+    con = conexao()
+    resultados = [agenda.rodar(con, n) for n in ("rotas", "git")]
+    erro = next((d for ok, d in resultados if not ok), None)
+    if erro:
+        flash(f"Coleta com problema: {erro}", "erro")
+    else:
+        flash("Coleta feita: " + "; ".join(d for _, d in resultados) + ".", "ok")
+    return redirect(url_for("central.sistema"))
+
+
+@bp.get("/registro")
+def registro():
+    return render_template("registro.html", aba="registro", dias=repo.registro_geral(conexao()))
+
+
 @bp.get("/em-breve/<nome>")
 def em_breve(nome: str):
-    fases = {"registro": ("Registro de voo", 4), "controle": ("Controle", 6)}
+    fases = {"controle": ("Controle", 6)}
     if nome not in fases:
         abort(404)
     titulo, fase = fases[nome]

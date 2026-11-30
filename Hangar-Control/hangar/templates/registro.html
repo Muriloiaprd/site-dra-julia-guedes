@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Registro de voo{% endblock %}
+{% block conteudo %}
+<h1 class="marca">Registro de voo</h1>
+<p class="sub">Tudo o que aconteceu nos seus planetas, do mais novo para o mais antigo.</p>
+{% for d in dias %}
+<h2 class="dia">{{ d.rotulo }}</h2>
+<section class="vidro">
+  {% for e in d.itens %}
+  <a class="evento" href="{{ url_for('central.planeta', slug=e.slug) }}">
+    <span class="hora">{{ e.hora }}</span>
+    <span class="bola" style="background:{{ e.cor }}" aria-hidden="true"></span>
+    <span><span class="quem">{{ e.nome }}</span><span class="oque">{{ e.texto }}</span></span>
+  </a>
+  {% endfor %}
+</section>
+{% else %}
+<div class="vazio"><p>Nada registrado ainda. Os commits e as quedas aparecem aqui depois da primeira coleta.</p></div>
+{% endfor %}
+{% endblock %}
