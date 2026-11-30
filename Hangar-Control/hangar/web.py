@@ -449,3 +449,120 @@ def agente_ver(slug: str):
     a = ag.ler(alvo, ag.pasta_agentes(e["pasta"]).resolve())
     return render_template("agente_ver.html", aba="agentes", e=e, a=a, ferramentas=dict(ag.FERRAMENTAS),
                            corpo_html=docs.renderizar(a["corpo"], "agente.md", url_for("central.agente_ver", slug=slug)))
+
+
+def _form_agente() -> dict:
+    f = request.form
+    return {"nome": f.get("nome", ""), "descricao": f.get("descricao", ""), "tools": f.getlist("tools"),
+            "modelo": f.get("modelo", "sonnet"), "o_que_faz": f.get("o_que_faz", ""),
+            "passos": f.get("passos", "").splitlines()}
+
+
+def _lixo_agentes() -> Path:
+    return Path(current_app.config["HANGAR_DB"]).parent / "agentes-apagados"
+
+
+def _anotar_agente(e: dict, texto: str) -> None:
+    if e["projeto_id"] is not None:
+        con = conexao()
+        with con:
+            repo.registrar_evento(con, e["projeto_id"], "agente", texto)
+
+
+def _render_form_agente(e: dict, dados: dict, editando: dict | None = None):
+    from hangar import agentes as ag
+
+    escopos = [_escopo_agentes("todos")] + [_escopo_agentes(p["slug"]) for p in _planetas_com_pasta() if p["pasta"]]
+    return render_template("agente_form.html", aba="agentes", e=e, d=dados, editando=editando, escopos=escopos,
+                           ferramentas=ag.FERRAMENTAS, modelos=ag.MODELOS, prontos=ag.MODELOS_PRONTOS)
+
+
+@bp.route("/agentes/<slug>/novo", methods=["GET", "POST"])
+def agente_novo(slug: str):
+    from hangar import agentes as ag
+
+    e = _escopo_agentes(slug)
+    if request.method == "POST":
+        dados = _form_agente()
+        destino = _escopo_agentes(request.form.get("onde", slug))
+        if not destino["pasta"]:
+            flash("Este planeta não tem pasta cadastrada.", "erro")
+            return _render_form_agente(e, dados)
+        try:
+            caminho = ag.salvar(destino["pasta"], dados)
+        except ag.ErroAgente as erro:
+            flash(str(erro), "erro")
+            return _render_form_agente(e, dados)
+        _anotar_agente(destino, f"agente criado: {dados['nome'].strip()}")
+        flash(f"Agente {dados['nome'].strip()} criado em {caminho}.", "ok")
+        return redirect(url_for("central.agente_ver", slug=destino["slug"], arquivo=caminho.name))
+    pronto = next((m for m in ag.MODELOS_PRONTOS if m["id"] == request.args.get("modelo")), None)
+    dados = ({"nome": pronto["nome"], "descricao": pronto["descricao"], "tools": pronto["tools"], "modelo": pronto["modelo"],
+              "o_que_faz": pronto["o_que_faz"], "passos": pronto["passos"]} if pronto else
+             {"nome": "", "descricao": "", "tools": [], "modelo": "sonnet", "o_que_faz": "", "passos": []})
+    return _render_form_agente(e, dados)
+
+
+@bp.route("/agentes/<slug>/editar", methods=["GET", "POST"])
+def agente_editar(slug: str):
+    from hangar import agentes as ag
+
+    e = _escopo_agentes(slug)
+    arquivo = request.values.get("arquivo", "")
+    alvo = ag.localizar(e["pasta"], arquivo) if e["pasta"] else None
+    if alvo is None:
+        abort(404)
+    atual = ag.ler(alvo, ag.pasta_agentes(e["pasta"]).resolve())
+    if request.method == "POST":
+        dados = _form_agente()
+        try:
+            mtime = int(request.form.get("mtime", "0"))
+        except ValueError:
+            mtime = 0
+        try:
+            caminho = ag.salvar(e["pasta"], dados, arquivo_antigo=arquivo, mtime_esperado=mtime, pasta_lixo=_lixo_agentes())
+        except ag.ErroAgente as erro:
+            flash(str(erro), "erro")
+            return _render_form_agente(e, dados, editando={**atual, "mtime": mtime})
+        _anotar_agente(e, f"agente editado: {dados['nome'].strip()}")
+        flash("Agente salvo.", "ok")
+        base = ag.pasta_agentes(e["pasta"]).resolve()
+        return redirect(url_for("central.agente_ver", slug=slug, arquivo=caminho.resolve().relative_to(base).as_posix()))
+    dados = {"nome": atual["nome"], "descricao": atual["descricao"], "tools": atual["tools"],
+             "modelo": atual["modelo"] if atual["modelo"] in ag.MODELOS else "sonnet",
+             "o_que_faz": atual["o_que_faz"], "passos": atual["passos"]}
+    return _render_form_agente(e, dados, editando=atual)
+
+
+@bp.post("/agentes/<slug>/apagar")
+def agente_apagar(slug: str):
+    from hangar import agentes as ag
+
+    e = _escopo_agentes(slug)
+    arquivo = request.form.get("arquivo", "")
+    alvo = ag.localizar(e["pasta"], arquivo) if e["pasta"] else None
+    if alvo is None:
+        abort(404)
+    nome = ag.ler(alvo, ag.pasta_agentes(e["pasta"]).resolve())["nome"]
+    if request.form.get("confirmacao", "").strip() != nome:
+        flash(f"Para apagar, digite o nome exato: {nome}", "erro")
+        return redirect(url_for("central.agente_ver", slug=slug, arquivo=arquivo))
+    copia = ag.apagar(e["pasta"], arquivo, _lixo_agentes())
+    _anotar_agente(e, f"agente apagado: {nome}")
+    flash(f"Agente {nome} apagado. Uma cópia ficou em {copia}.", "ok")
+    return redirect(url_for("central.agentes_escopo", slug=slug))
+
+
+@bp.post("/agentes/previa")
+def agente_previa():
+    """Texto exato do arquivo que o formulário vai gravar (para a prévia ao vivo)."""
+    from hangar import agentes as ag
+
+    d = request.get_json(silent=True) or {}
+    dados = {"nome": d.get("nome", ""), "descricao": d.get("descricao", ""), "tools": list(d.get("tools") or []),
+             "modelo": d.get("modelo", "sonnet"), "o_que_faz": d.get("o_que_faz", ""),
+             "passos": str(d.get("passos", "")).splitlines()}
+    try:
+        return jsonify({"ok": True, "texto": ag.gerar(ag.validar(dados))})
+    except ag.ErroAgente as erro:
+        return jsonify({"ok": False, "erro": str(erro)})

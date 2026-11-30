@@ -3,6 +3,7 @@
 {% block conteudo %}
 <div class="barra-topo">
   <a class="voltar" href="{{ url_for('central.agentes_escopo', slug=e.slug) }}">‹ {{ e.nome }}</a>
+  <a class="botao-vidro" href="{{ url_for('central.agente_editar', slug=e.slug, arquivo=a.arquivo) }}">Editar</a>
 </div>
 <h1 class="titulo-planeta">{{ a.nome }}</h1>
 <span class="estado-pill">{{ a.modelo_rotulo }}</span>
@@ -50,5 +51,16 @@
   {% endif %}
 
   <p class="arq-caminho"><span>{{ a.caminho }}</span></p>
+
+  <section class="vidro zona-perigo">
+    <h2>Apagar agente</h2>
+    <form method="post" action="{{ url_for('central.agente_apagar', slug=e.slug) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="arquivo" value="{{ a.arquivo }}">
+      <label for="confirmacao">Digite <b>{{ a.nome }}</b> para apagar. Uma cópia fica guardada no Hangar.</label>
+      <input id="confirmacao" name="confirmacao" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button type="submit" class="botao-perigo">Apagar agente</button>
+    </form>
+  </section>
 </div>
 {% endblock %}

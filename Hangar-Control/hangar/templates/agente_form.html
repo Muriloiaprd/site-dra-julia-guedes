@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · {{ 'Editar agente' if editando else 'Novo agente' }}{% endblock %}
+{% block conteudo %}
+<div class="barra-topo">
+  {% if editando %}
+  <a class="voltar" href="{{ url_for('central.agente_ver', slug=e.slug, arquivo=editando.arquivo) }}">‹ {{ editando.nome }}</a>
+  {% else %}
+  <a class="voltar" href="{{ url_for('central.agentes_escopo', slug=e.slug) }}">‹ {{ e.nome }}</a>
+  {% endif %}
+</div>
+<h1 class="titulo-planeta">{{ 'Editar agente' if editando else 'Novo agente' }}</h1>
+<p class="sub">{{ 'O arquivo do agente é regravado no modelo abaixo.' if editando else 'Preencha o modelo. O Hangar cria o arquivo do agente na pasta do projeto.' }}</p>
+
+<div class="ficha">
+  {% if not editando %}
+  <section class="vidro">
+    <h2>Começar de um modelo pronto</h2>
+    <div class="ag-prontos">{% for m in prontos %}<a class="botao-vidro" href="{{ url_for('central.agente_novo', slug=e.slug, modelo=m.id) }}">{{ m.titulo }}</a>{% endfor %}</div>
+  </section>
+  {% endif %}
+
+  <form method="post" class="formulario" id="form-agente">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if editando %}
+    <input type="hidden" name="arquivo" value="{{ editando.arquivo }}">
+    <input type="hidden" name="mtime" value="{{ editando.mtime }}">
+    {% endif %}
+
+    <section class="vidro">
+      <h2>Nome</h2>
+      <label class="sr-only" for="nome">Nome</label>
+      <input id="nome" name="nome" value="{{ d.nome }}" required maxlength="64" pattern="[a-z0-9][a-z0-9\-]*" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="editor-de-pauta">
+      <p class="dica">Letras minúsculas, números e hífen. Vira o nome do arquivo.</p>
+    </section>
+
+    <section class="vidro">
+      <h2>Descrição</h2>
+      <label class="sr-only" for="descricao">Descrição</label>
+      <textarea id="descricao" name="descricao" rows="2" required placeholder="Monta a pauta da semana. Use quando eu pedir a pauta.">{{ d.descricao }}</textarea>
+      <p class="dica">O que ele faz e quando o Claude deve usar.</p>
+    </section>
+
+    <section class="vidro">
+      <h2>Tools</h2>
+      <div class="ag-tools" id="tools-lista" aria-live="polite">
+        {% for t in d.tools %}<span class="ag-tool"><input type="hidden" name="tools" value="{{ t }}">{{ t }}<button type="button" aria-label="Tirar {{ t }}" data-tirar>×</button></span>{% endfor %}
+      </div>
+      <p class="dica" id="tools-vazia" {% if d.tools %}hidden{% endif %}>Nenhuma tool na lista: o agente pode usar todas.</p>
+      <div class="ag-add">
+        <label class="sr-only" for="tool-escolha">Escolher tool</label>
+        <select id="tool-escolha">
+          {% for nome, faz in ferramentas %}<option value="{{ nome }}">{{ nome }} · {{ faz }}</option>{% endfor %}
+        </select>
+        <button type="button" class="botao-vidro" id="tool-adicionar">Adicionar</button>
+      </div>
+      <div class="ag-add">
+        <label class="sr-only" for="tool-outra">Incluir outra tool</label>
+        <input id="tool-outra" placeholder="Outra tool (ex.: de um MCP)" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="80">
+        <button type="button" class="botao-vidro" id="tool-incluir">Incluir</button>
+      </div>
+      <p class="dica" id="tool-erro" hidden>Use só letras, números, _, -, . e *.</p>
+    </section>
+
+    <section class="vidro">
+      <h2>Modelo</h2>
+      <label class="sr-only" for="modelo">Modelo</label>
+      <select id="modelo" name="modelo">
+        {% for valor, rotulo in modelos.items() %}<option value="{{ valor }}" {% if d.modelo == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+      </select>
+      <p class="dica">Qual IA do Claude ele usa. Sonnet é o equilíbrio; Opus pensa mais; Haiku é o mais rápido.</p>
+    </section>
+
+    <section class="vidro">
+      <h2>Corpo</h2>
+      <label for="o_que_faz" class="f-sub primeiro" style="display:block">O que faz</label>
+      <textarea id="o_que_faz" name="o_que_faz" rows="3" required placeholder="Pesquisa os assuntos da semana e monta uma pauta organizada.">{{ d.o_que_faz }}</textarea>
+      <label for="passos" class="f-sub" style="display:block">Passo a passo</label>
+      <textarea id="passos" name="passos" rows="6" placeholder="Um passo por linha">{{ d.passos|join('\n') }}</textarea>
+      <p class="dica">Um passo por linha. No arquivo vira uma lista numerada.</p>
+    </section>
+
+    <section class="vidro">
+      <h2>Onde vale</h2>
+      {% if editando %}
+      <p style="margin:0">{{ e.nome }}</p>
+      {% else %}
+      <label class="sr-only" for="onde">Onde vale</label>
+      <select id="onde" name="onde">
+        {% for x in escopos %}<option value="{{ x.slug }}" {% if x.slug == e.slug %}selected{% endif %}>{{ x.nome }}{% if x.slug == 'todos' %} (vale em qualquer sessão){% endif %}</option>{% endfor %}
+      </select>
+      <p class="dica">Num projeto, o agente vale quando o Claude é aberto na pasta dele. Em Todos os projetos, vale sempre.</p>
+      {% endif %}
+    </section>
+
+    <section class="vidro">
+      <h2>Prévia do arquivo</h2>
+      <pre class="ag-previa" id="previa" data-url="{{ url_for('central.agente_previa') }}">…</pre>
+      <p class="dica" id="previa-erro" hidden></p>
+    </section>
+
+    <button type="submit" class="botao-principal">{{ 'Salvar agente' if editando else 'Criar agente' }}</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('central.static', filename='js/agente_form.js') }}"></script>
+{% endblock %}

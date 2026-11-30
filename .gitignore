@@ -9,8 +9,9 @@ desktop.ini
 *.swp
 *.swo
 
-# Claude Code (configs locais)
-.claude/
+# Claude Code (configs locais); os agentes (.claude/agents) vão para o Git
+**/.claude/*
+!**/.claude/agents/
 
 # Temporários
 *.tmp

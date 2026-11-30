@@ -7,6 +7,7 @@
 > - Fase 2 feita: pop-up de cada peça e de cada opção, com texto do catálogo e o arquivo onde a peça foi achada (migração 8).
 > - Fase 3 feita: aba Arquivos (lista, documentos por pasta com busca, leitura formatada com mistune).
 > - Fase 4 feita: aba Agentes (listar e ver). Conferido na documentação do Claude Code: os agentes são procurados subindo da pasta da sessão até a raiz do repositório, então os de um projeto só valem com o Claude aberto na pasta dele; a tela avisa.
+> - Fase 5 feita: criar, editar e apagar agentes (modelo, tools em lista, modelos prontos, prévia exata, cópia ao apagar); .gitignore libera `.claude/agents`; modelo de agente descrito no CLAUDE.md da raiz.
 
 ## Contexto
 Você quer quatro coisas no Hangar Control:

@@ -81,3 +81,36 @@ def test_telas_da_aba_agentes(cliente, app, tmp_path):
     assert "Monta a pauta." in html and "WebSearch" in html
     assert cliente.get("/central/agentes/todos/ver", query_string={"arquivo": "../x.md"}).status_code == 404
     assert cliente.get("/central/agentes/nao-existe").status_code == 404
+
+
+def test_criar_editar_e_apagar_pela_tela(cliente, app, tmp_path):
+    form = {"nome": "editor-de-pauta", "descricao": PAUTA["descricao"], "tools": PAUTA["tools"], "modelo": "sonnet",
+            "o_que_faz": "Monta a pauta.", "passos": "Pesquisar.\nEscrever.", "onde": "todos"}
+    r = cliente.post("/central/agentes/todos/novo", data=form)
+    assert r.status_code == 302
+    arquivo = tmp_path / ".claude" / "agents" / "editor-de-pauta.md"
+    assert "tools: Read, Write, Edit, WebSearch, WebFetch" in arquivo.read_text(encoding="utf-8")
+    # nome repetido volta com erro
+    assert "Já existe" in cliente.post("/central/agentes/todos/novo", data=form).get_data(as_text=True)
+    # editar com o mtime certo
+    mtime = arquivo.stat().st_mtime_ns
+    r = cliente.post("/central/agentes/todos/editar", data={**form, "arquivo": "editor-de-pauta.md", "mtime": str(mtime),
+                                                             "modelo": "haiku"})
+    assert r.status_code == 302 and "model: haiku" in arquivo.read_text(encoding="utf-8")
+    # editar com mtime velho é recusado
+    assert "alterado fora" in cliente.post("/central/agentes/todos/editar", data={
+        **form, "arquivo": "editor-de-pauta.md", "mtime": str(mtime)}).get_data(as_text=True)
+    # apagar exige o nome
+    cliente.post("/central/agentes/todos/apagar", data={"arquivo": "editor-de-pauta.md", "confirmacao": "errado"})
+    assert arquivo.exists()
+    cliente.post("/central/agentes/todos/apagar", data={"arquivo": "editor-de-pauta.md", "confirmacao": "editor-de-pauta"})
+    assert not arquivo.exists()
+    assert any((tmp_path / "agentes-apagados").iterdir())
+
+
+def test_previa_e_novo_com_modelo_pronto(cliente):
+    r = cliente.post("/central/agentes/previa", json={**PAUTA, "passos": "Pesquisar.\nEscrever."}).get_json()
+    assert r["ok"] and r["texto"].startswith("---\nname: editor-de-pauta\n")
+    assert cliente.post("/central/agentes/previa", json={**PAUTA, "nome": "X Y"}).get_json()["ok"] is False
+    html = cliente.get("/central/agentes/todos/novo", query_string={"modelo": "revisor-de-codigo"}).get_data(as_text=True)
+    assert 'value="revisor-de-codigo"' in html

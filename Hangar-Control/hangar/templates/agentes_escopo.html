@@ -3,6 +3,7 @@
 {% block conteudo %}
 <div class="barra-topo">
   <a class="voltar" href="{{ url_for('central.agentes') }}">‹ Agentes</a>
+  {% if e.pasta %}<a class="botao-vidro" href="{{ url_for('central.agente_novo', slug=e.slug) }}">Novo agente</a>{% endif %}
 </div>
 <h1 class="titulo-planeta">{{ e.nome }}</h1>
 <p class="sub">{{ agentes|length }} {{ 'agente' if agentes|length == 1 else 'agentes' }}{% if pasta_agentes %} · {{ pasta_agentes }}{% endif %}</p>
@@ -22,7 +23,7 @@
   </a>
   {% else %}
   <section class="vidro">
-    <p class="vazio-linha">{{ 'Este planeta não tem pasta cadastrada.' if not e.pasta else 'Nenhum agente aqui ainda.' }}</p>
+    <p class="vazio-linha">{{ 'Este planeta não tem pasta cadastrada.' if not e.pasta else 'Nenhum agente aqui ainda. Toque em Novo agente para criar o primeiro.' }}</p>
   </section>
   {% endfor %}
 </div>
