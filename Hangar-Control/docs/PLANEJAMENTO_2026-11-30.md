@@ -5,6 +5,7 @@
 > **Andamento:**
 > - Fase 1 feita: Novo planeta e /api/detectar saíram; regra no `C:\Cloude Code\CLAUDE.md`. O Sistema não tinha tela vazia (a carga inicial sempre preenche), então nada mudou lá.
 > - Fase 2 feita: pop-up de cada peça e de cada opção, com texto do catálogo e o arquivo onde a peça foi achada (migração 8).
+> - Fase 3 feita: aba Arquivos (lista, documentos por pasta com busca, leitura formatada com mistune).
 
 ## Contexto
 Você quer quatro coisas no Hangar Control:

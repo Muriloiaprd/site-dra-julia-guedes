@@ -344,3 +344,60 @@ def service_worker():
     resp.headers["Cache-Control"] = "no-cache"
     resp.headers["Service-Worker-Allowed"] = "/central/"
     return resp
+
+
+# ── aba Arquivos: documentos de cada projeto, só leitura ────────────
+
+
+def _planetas_com_pasta() -> list:
+    return conexao().execute("SELECT slug, nome, cor, pasta FROM projetos ORDER BY criado_em, id").fetchall()
+
+
+def _planeta_pasta_ou_404(slug: str):
+    linha = conexao().execute("SELECT slug, nome, cor, pasta FROM projetos WHERE slug = ?", (slug,)).fetchone()
+    if linha is None:
+        abort(404)
+    return linha
+
+
+@bp.get("/arquivos")
+def arquivos():
+    from hangar import arquivos as docs
+
+    lista = []
+    for p in _planetas_com_pasta():
+        itens = docs.listar(p["pasta"]) if p["pasta"] else []
+        lista.append({"slug": p["slug"], "nome": p["nome"], "cor": p["cor"], "pasta": p["pasta"], "qtd": len(itens),
+                      "tem_readme": any(i["pasta"] == "" and i["nome"].lower().startswith("readme") for i in itens)})
+    return render_template("arquivos.html", aba="arquivos", planetas=lista)
+
+
+@bp.get("/arquivos/<slug>")
+def arquivos_planeta(slug: str):
+    from hangar import arquivos as docs
+
+    p = _planeta_pasta_ou_404(slug)
+    itens = docs.listar(p["pasta"]) if p["pasta"] else []
+    for it in itens:
+        it["mudou"] = repo.quando_relativo(it["mudou_em"])
+    return render_template("arquivos_planeta.html", aba="arquivos", p=p, grupos=docs.agrupar(itens), total=len(itens),
+                           limite=docs.MAX_ARQUIVOS)
+
+
+@bp.get("/arquivos/<slug>/ver")
+def arquivo_ver(slug: str):
+    from hangar import arquivos as docs
+
+    p = _planeta_pasta_ou_404(slug)
+    caminho = request.args.get("caminho", "")
+    alvo = docs.abrir(p["pasta"], caminho) if p["pasta"] else None
+    if alvo is None:
+        abort(404)
+    texto = alvo.read_text(encoding="utf-8", errors="replace")
+    rel = alvo.relative_to(Path(p["pasta"]).resolve()).as_posix()
+    from datetime import datetime
+
+    mudou = repo.quando_relativo(datetime.fromtimestamp(alvo.stat().st_mtime).isoformat(timespec="seconds"))
+    html = docs.renderizar(texto, rel, url_for("central.arquivo_ver", slug=slug))
+    return render_template("arquivo_ver.html", aba="arquivos", p=p, caminho=rel, mudou=mudou, html=html,
+                           titulo_doc=docs.titulo(texto, alvo.name))

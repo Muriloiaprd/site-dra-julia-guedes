@@ -79,6 +79,7 @@ Campos aceitos: `nome` (obrigatório), `proposito`, `pasta`, `composicao` (lista
 - `hangar/varredura.py`: lê a pasta (composição, nomes do .env, portas).
 - `hangar/coletores.py`: Git da pasta e "está no ar?" das rotas.
 - `hangar/neon.py`: uso do banco no Neon.
+- `hangar/arquivos.py`: aba Arquivos (lista os documentos .md/.txt de cada projeto e formata para ler, só dentro da pasta).
 - `hangar/catalogo.py`: o que a ficha explica (peças por área e o que fazem, outras opções, grupos do .env, recursos, endereços e eventos em linguagem clara).
 - `hangar/avisos.py`: push no iPhone e resumo semanal.
 - `hangar/backup.py`: backup diário.

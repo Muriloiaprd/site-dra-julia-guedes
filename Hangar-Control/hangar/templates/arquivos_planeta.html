@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Arquivos de {{ p.nome }}{% endblock %}
+{% block conteudo %}
+<div class="barra-topo">
+  <a class="voltar" href="{{ url_for('central.arquivos') }}">‹ Arquivos</a>
+  <a class="botao-vidro" href="{{ url_for('central.planeta', slug=p.slug) }}">Ficha</a>
+</div>
+<h1 class="titulo-planeta">{{ p.nome }}</h1>
+<p class="sub">{{ total }} {{ 'documento' if total == 1 else 'documentos' }}{% if total >= limite %} (mostrando os primeiros {{ limite }}){% endif %}{% if p.pasta %} · {{ p.pasta }}{% endif %}</p>
+
+<div class="ficha">
+  {% if total %}
+  <label class="sr-only" for="busca">Buscar documento pelo nome</label>
+  <input id="busca" class="arq-busca" type="search" placeholder="Buscar pelo nome" autocomplete="off">
+  {% for g in grupos %}
+  <section class="vidro arq-grupo" data-grupo>
+    <h2>{{ g.pasta or 'Pasta principal' }}</h2>
+    {% for it in g.itens %}
+    <a class="arq-item" href="{{ url_for('central.arquivo_ver', slug=p.slug, caminho=it.caminho) }}" data-nome="{{ it.nome|lower }}">
+      <span class="arq-icone" aria-hidden="true">{{ 'TXT' if it.nome.lower().endswith('.txt') else 'MD' }}</span>
+      <span class="arq-info"><span class="arq-nome">{{ it.nome }}</span><span class="arq-meta">{{ it.tamanho|bytes }} · mudou {{ it.mudou }}</span></span>
+      <span class="f-lua-seta" aria-hidden="true">›</span>
+    </a>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <p class="vazio-linha" id="busca-vazia" hidden>Nenhum documento com esse nome.</p>
+  {% else %}
+  <section class="vidro">
+    <p class="vazio-linha">{{ 'Este planeta não tem pasta cadastrada. Informe a pasta em Editar ficha.' if not p.pasta else 'Nenhum documento (.md ou .txt) nesta pasta.' }}</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const busca = document.getElementById("busca");
+    if (!busca) return;
+    busca.addEventListener("input", () => {
+      const q = busca.value.trim().toLowerCase();
+      let algum = false;
+      document.querySelectorAll("[data-grupo]").forEach((g) => {
+        let visiveis = 0;
+        g.querySelectorAll(".arq-item").forEach((a) => {
+          const ok = !q || a.dataset.nome.includes(q);
+          a.hidden = !ok;
+          if (ok) visiveis++;
+        });
+        g.hidden = visiveis === 0;
+        algum = algum || visiveis > 0;
+      });
+      document.getElementById("busca-vazia").hidden = algum;
+    });
+  })();
+</script>
+{% endblock %}

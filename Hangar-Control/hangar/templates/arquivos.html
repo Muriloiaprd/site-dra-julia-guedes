@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Arquivos{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1 class="marca">Arquivos</h1>
+    <p class="sub">Os documentos escritos de cada projeto: README, planejamentos e docs. Só para ler.</p>
+  </div>
+</header>
+
+<ul class="lista arq-lista">
+  {% for p in planetas %}
+  <li><a class="vidro" href="{{ url_for('central.arquivos_planeta', slug=p.slug) }}">
+    <span class="esfera" style="--c: {{ p.cor }}" aria-hidden="true"></span>
+    <span class="arq-info">
+      <span class="nome">{{ p.nome }}</span>
+      <span class="linha2">{% if not p.pasta %}sem pasta cadastrada{% else %}{{ p.qtd }} {{ 'documento' if p.qtd == 1 else 'documentos' }}{% if p.tem_readme %} · tem README{% endif %}{% endif %}</span>
+    </span>
+    <span class="f-lua-seta" aria-hidden="true">›</span>
+  </a></li>
+  {% else %}
+  <li class="vazio-linha">Nenhum planeta ainda.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
