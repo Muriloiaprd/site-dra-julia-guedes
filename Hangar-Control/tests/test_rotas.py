@@ -13,7 +13,7 @@ def test_paginas_principais(cliente):
     assert cliente.get("/central/planeta/kactus/editar").status_code == 200
     assert cliente.get("/central/novo").status_code == 200
     assert cliente.get("/central/planeta/nao-existe").status_code == 404
-    assert cliente.get("/central/em-breve/controle").status_code == 200
+    assert cliente.get("/central/controle").status_code == 200
 
 
 def test_semeia_os_projetos_sem_numeros_inventados(cliente):

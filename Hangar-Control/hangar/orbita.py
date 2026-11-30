@@ -28,6 +28,16 @@ PUBLICAS = ("producao",)
 
 
 @dataclass
+class Regras:
+    """Limites ajustáveis na tela Controle."""
+
+    atencao_pct: float = ATENCAO_PCT
+    critico_pct: float = CRITICO_PCT
+    dias_parado: int = DIAS_PARADO
+    falhas_para_cair: int = 2
+
+
+@dataclass
 class Recurso:
     nome: str
     usado: float
@@ -63,6 +73,7 @@ class Projeto:
     dias_sem_commit: int | None = None
     recursos: list[Recurso] = field(default_factory=list)
     rotas: list[Rota] = field(default_factory=list)
+    regras: Regras = field(default_factory=Regras)
 
 
 def tamanho_planeta(bytes_banco: int | None) -> float:
@@ -81,7 +92,7 @@ def velocidade(commits_7d: int) -> float:
 
 
 def esta_parado(p: Projeto) -> bool:
-    return p.dias_sem_commit is not None and p.dias_sem_commit > DIAS_PARADO
+    return p.dias_sem_commit is not None and p.dias_sem_commit > p.regras.dias_parado
 
 
 def orbita(p: Projeto) -> int:
@@ -100,17 +111,17 @@ def alertas(p: Projeto) -> list[dict]:
     for r in p.rotas:
         # rota local desligada não é queda: é o projeto desligado de propósito
         if r.monitorar and r.tipo in PUBLICAS and r.ok is False:
-            lista.append({"nivel": "critico", "texto": f"{r.nome} não responde"})
+            lista.append({"nivel": "critico", "texto": f"{r.nome} não responde", "chave": f"rota:{r.url}"})
     for rec in p.recursos:
         pct = rec.pct
         if pct is None:
             continue
-        if pct >= CRITICO_PCT:
-            lista.append({"nivel": "critico", "texto": f"{rec.nome} em {pct:.0f}%"})
-        elif pct >= ATENCAO_PCT:
-            lista.append({"nivel": "atencao", "texto": f"{rec.nome} em {pct:.0f}%"})
+        if pct >= p.regras.critico_pct:
+            lista.append({"nivel": "critico", "texto": f"{rec.nome} em {pct:.0f}%", "chave": f"recurso:{rec.nome}"})
+        elif pct >= p.regras.atencao_pct:
+            lista.append({"nivel": "atencao", "texto": f"{rec.nome} em {pct:.0f}%", "chave": f"recurso:{rec.nome}"})
     if esta_parado(p) and not (p.arquivado or p.pausado):
-        lista.append({"nivel": "atencao", "texto": f"sem commit há {p.dias_sem_commit} dias"})
+        lista.append({"nivel": "atencao", "texto": f"sem commit há {p.dias_sem_commit} dias", "chave": "parado"})
     return lista
 
 

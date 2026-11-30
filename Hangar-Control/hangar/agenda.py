@@ -43,6 +43,11 @@ def rodar(con: sqlite3.Connection, nome: str) -> tuple[bool, str]:
     except Exception as e:  # noqa: BLE001 (registrar e seguir)
         log.exception("coleta %s falhou", nome)
         detalhe, ok = f"erro: {e}"[:300], False
+    try:
+        novos = repo.sincronizar_alertas(con)
+        avisar(con, novos)
+    except Exception:  # noqa: BLE001
+        log.exception("falha ao sincronizar alertas")
     with con:
         con.execute(
             "INSERT INTO coletas (nome, ultima_em, ok, detalhe) VALUES (?, ?, ?, ?) "
@@ -53,6 +58,41 @@ def rodar(con: sqlite3.Connection, nome: str) -> tuple[bool, str]:
 
 
 ESPERA_SEM_CHAVE = 60  # sem chave do Neon, confere o .env a cada minuto em vez de esperar 6 h
+
+
+def avisar(con: sqlite3.Connection, novos: list[dict]) -> None:
+    """Gancho do push no iPhone (Fase 7). Sem push configurado, não faz nada."""
+    try:
+        from hangar import avisos
+    except ImportError:
+        return
+    avisos.avisar_alertas(con, novos)
+
+
+MINUTOS_COLETA_VELHA = 20  # rotas rodam a cada 5 min; 20 sem nada = agenda parada ou PC dormindo
+
+
+def coleta_velha(con: sqlite3.Connection, ref: datetime | None = None) -> int | None:
+    """Minutos desde a última checagem de rotas, se passou do normal; senão None."""
+    row = con.execute("SELECT ultima_em FROM coletas WHERE nome = 'rotas'").fetchone()
+    if row is None:
+        return None
+    minutos = int(((ref or datetime.now()) - datetime.fromisoformat(row["ultima_em"])).total_seconds() // 60)
+    return minutos if minutos >= MINUTOS_COLETA_VELHA else None
+
+
+def estado_coletas(con: sqlite3.Connection) -> list[dict]:
+    linhas = {r["nome"]: r for r in con.execute("SELECT * FROM coletas")}
+    nomes = {"rotas": "Rotas no ar", "git": "Git das pastas", "varredura": "Varredura das pastas", "neon": "Banco no Neon"}
+    saida = []
+    for nome, seg in INTERVALOS.items():
+        r = linhas.get(nome)
+        saida.append({
+            "nome": nome, "titulo": nomes[nome], "intervalo_min": seg // 60,
+            "ultima": repo.quando_relativo(r["ultima_em"]) if r else None,
+            "ok": bool(r["ok"]) if r else None, "detalhe": r["detalhe"] if r else "",
+        })
+    return saida
 
 
 def vencidas(con: sqlite3.Connection, ref: datetime | None = None) -> list[str]:

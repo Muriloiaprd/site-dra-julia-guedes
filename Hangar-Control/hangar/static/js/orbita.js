@@ -168,6 +168,13 @@
     }
     document.getElementById("sub-coleta").textContent = `${dados.planetas.length} planetas · ${coleta}`;
     document.getElementById("aviso-demo").hidden = !dados.demonstracao;
+    const velho = document.getElementById("aviso-velho");
+    if (dados.coleta_velha_min) {
+      const m = dados.coleta_velha_min;
+      const tempo = m >= 120 ? `${Math.floor(m / 60)} h` : `${m} min`;
+      velho.textContent = `Última checagem há ${tempo}: os números podem estar velhos (o servidor pode ter dormido junto com o PC).`;
+      velho.hidden = false;
+    }
 
     const caixa = document.getElementById("atencao");
     const itens = document.getElementById("atencao-itens");

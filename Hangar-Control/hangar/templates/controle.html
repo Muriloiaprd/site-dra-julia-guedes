@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}Hangar · Controle{% endblock %}
+{% block conteudo %}
+<h1 class="marca">Controle</h1>
+<p class="sub">Alertas, regras e as coletas automáticas.</p>
+{% if coleta_velha %}<p class="aviso-velho">Última checagem de rotas há {{ coleta_velha }} min. A agenda roda só no servidor diário (servir.py) e para quando o PC dorme.</p>{% endif %}
+
+<h2 class="dia">Alertas abertos</h2>
+<section class="vidro {{ 'atencao-card' if abertos }}">
+  {% for a in abertos %}
+  <a class="alerta" href="{{ url_for('central.planeta', slug=a.slug) }}">
+    <span class="bola" style="background:{{ a.cor }}"></span>
+    <span><b>{{ a.nome }}</b> · {{ a.texto }}<br><span class="sub">aberto {{ a.desde }}</span></span>
+    <span class="nivel {{ a.nivel }}">{{ 'crítico' if a.nivel == 'critico' else 'atenção' }}</span>
+  </a>
+  {% else %}
+  <p class="vazio-linha">Nenhum alerta aberto. Tudo em órbita.</p>
+  {% endfor %}
+</section>
+
+{% if fechados %}
+<h2 class="dia">Resolvidos há pouco</h2>
+<section class="vidro">
+  {% for a in fechados %}
+  <div class="alerta"><span class="bola" style="background:{{ a.cor }}"></span><span><b>{{ a.nome }}</b> · {{ a.texto }}<br><span class="sub">resolvido {{ a.fechou }}</span></span></div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if push is not none %}
+{% include "push.html" %}
+{% endif %}
+
+<h2 class="dia" id="regras">Regras</h2>
+<form class="vidro formulario" method="post" action="{{ url_for('central.controle_regras') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="regras-grade">
+    <div><label for="atencao_pct">Amarelo a partir de (%)</label><input id="atencao_pct" name="atencao_pct" inputmode="decimal" value="{{ regras.atencao_pct|round(0)|int }}"></div>
+    <div><label for="critico_pct">Vermelho a partir de (%)</label><input id="critico_pct" name="critico_pct" inputmode="decimal" value="{{ regras.critico_pct|round(0)|int }}"></div>
+    <div><label for="dias_parado">Parado depois de (dias sem commit)</label><input id="dias_parado" name="dias_parado" inputmode="numeric" value="{{ regras.dias_parado }}"></div>
+    <div><label for="falhas_para_cair">Produção cai depois de (falhas seguidas)</label><input id="falhas_para_cair" name="falhas_para_cair" inputmode="numeric" value="{{ regras.falhas_para_cair }}"></div>
+  </div>
+  <p class="dica">Valem para todos os planetas. As rotas são checadas a cada 5 minutos.</p>
+  <button class="botao-vidro" type="submit">Salvar regras</button>
+</form>
+
+<h2 class="dia" id="coletas">Coletas automáticas</h2>
+<section class="vidro">
+  {% for c in coletas %}
+  <div class="coleta">
+    <span class="ponto-estado {{ 'ok' if c.ok else ('falha' if c.ok is sameas false else '') }}" aria-hidden="true"></span>
+    <div class="info">
+      <div>{{ c.titulo }} <span class="sub">· a cada {{ c.intervalo_min // 60 ~ ' h' if c.intervalo_min >= 60 else c.intervalo_min ~ ' min' }}</span></div>
+      <p class="sub">{% if c.ultima %}{{ c.ultima }} · {{ c.detalhe }}{% else %}ainda não rodou{% endif %}</p>
+    </div>
+    <form method="post" action="{{ url_for('central.coletar_uma', nome=c.nome) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="botao-vidro" type="submit" aria-label="Rodar agora: {{ c.titulo }}">Rodar</button>
+    </form>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

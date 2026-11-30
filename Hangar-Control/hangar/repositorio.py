@@ -9,7 +9,7 @@ import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from hangar.orbita import Projeto, Recurso, Rota, para_sistema
+from hangar.orbita import Projeto, Recurso, Regras, Rota, para_sistema
 
 STATUS = ("ativo", "pausado", "arquivado")
 TIPOS_ROTA = {
@@ -314,7 +314,103 @@ def excluir_projeto(con: sqlite3.Connection, slug: str) -> None:
 # ── leitura ─────────────────────────────────────────────────────────
 
 
-def _projeto_orbital(row: sqlite3.Row, rotas: list[sqlite3.Row], recursos: list[sqlite3.Row]) -> Projeto:
+# ── regras e alertas (Fase 6) ─────────────────────────────────────
+
+LIMITES_REGRAS = {  # campo: (mínimo, máximo)
+    "atencao_pct": (10, 99),
+    "critico_pct": (11, 100),
+    "dias_parado": (1, 365),
+    "falhas_para_cair": (1, 10),
+}
+
+
+def carregar_regras(con: sqlite3.Connection) -> Regras:
+    valores = {r["chave"]: r["valor"] for r in con.execute("SELECT * FROM config WHERE chave LIKE 'regra.%'")}
+    padrao = Regras()
+    campos = {}
+    for nome in LIMITES_REGRAS:
+        bruto = valores.get(f"regra.{nome}")
+        tipo = type(getattr(padrao, nome))
+        campos[nome] = tipo(float(bruto)) if bruto is not None else getattr(padrao, nome)
+    return Regras(**campos)
+
+
+def salvar_regras(con: sqlite3.Connection, form: dict) -> Regras:
+    novas = {}
+    for nome, (minimo, maximo) in LIMITES_REGRAS.items():
+        valor = _numero(form.get(nome), nome)
+        if valor is None or not minimo <= valor <= maximo:
+            raise ErroCadastro(f"Valor inválido em {nome}: use de {minimo} a {maximo}.")
+        novas[nome] = valor
+    if novas["atencao_pct"] >= novas["critico_pct"]:
+        raise ErroCadastro("O amarelo (atenção) precisa ser menor que o vermelho (crítico).")
+    with con:
+        for nome, valor in novas.items():
+            con.execute("INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor",
+                        (f"regra.{nome}", str(valor)))
+    return carregar_regras(con)
+
+
+def ler_config(con: sqlite3.Connection, chave: str, padrao: str = "") -> str:
+    row = con.execute("SELECT valor FROM config WHERE chave = ?", (chave,)).fetchone()
+    return row["valor"] if row else padrao
+
+
+def gravar_config(con: sqlite3.Connection, chave: str, valor: str) -> None:
+    with con:
+        con.execute("INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor",
+                    (chave, valor))
+
+
+def sincronizar_alertas(con: sqlite3.Connection) -> list[dict]:
+    """Compara os alertas de agora com os guardados: abre os novos, fecha os que sumiram.
+
+    Devolve os que acabaram de abrir (é para eles que vai o push, uma vez só).
+    """
+    atuais = {}
+    for p in listar(con):
+        for a in p["alertas"]:
+            atuais[(p["id"], a["chave"])] = {**a, "projeto_id": p["id"], "nome": p["nome"], "slug": p["slug"]}
+    abertos = {(r["projeto_id"], r["chave"]): r for r in con.execute("SELECT * FROM alertas WHERE fechado_em IS NULL")}
+    momento = agora()
+    novos = []
+    with con:
+        for chave, a in atuais.items():
+            velho = abertos.get(chave)
+            if velho is None:
+                cur = con.execute(
+                    "INSERT INTO alertas (projeto_id, chave, nivel, texto, aberto_em) VALUES (?, ?, ?, ?, ?)",
+                    (a["projeto_id"], a["chave"], a["nivel"], a["texto"], momento),
+                )
+                registrar_evento(con, a["projeto_id"], "alerta", f"alerta: {a['texto']}", momento)
+                novos.append({**a, "id": cur.lastrowid})
+            elif velho["nivel"] != a["nivel"] or velho["texto"] != a["texto"]:
+                piorou = velho["nivel"] == "atencao" and a["nivel"] == "critico"
+                con.execute("UPDATE alertas SET nivel = ?, texto = ?, notificado = ? WHERE id = ?",
+                            (a["nivel"], a["texto"], 0 if piorou else velho["notificado"], velho["id"]))
+                if piorou:
+                    novos.append({**a, "id": velho["id"]})
+        for chave, velho in abertos.items():
+            if chave not in atuais:
+                con.execute("UPDATE alertas SET fechado_em = ? WHERE id = ?", (momento, velho["id"]))
+                registrar_evento(con, velho["projeto_id"], "alerta", f"resolvido: {velho['texto']}", momento)
+    return novos
+
+
+def alertas_guardados(con: sqlite3.Connection, abertos: bool = True, limite: int = 30) -> list[dict]:
+    filtro = "a.fechado_em IS NULL" if abertos else "a.fechado_em IS NOT NULL"
+    ordem = "a.aberto_em DESC" if abertos else "a.fechado_em DESC"
+    linhas = con.execute(
+        f"""SELECT a.*, p.nome, p.cor, p.slug FROM alertas a JOIN projetos p ON p.id = a.projeto_id
+            WHERE {filtro} ORDER BY {ordem} LIMIT ?""",
+        (limite,),
+    ).fetchall()
+    return [{**dict(r), "desde": quando_relativo(r["aberto_em"]),
+             "fechou": quando_relativo(r["fechado_em"]) if r["fechado_em"] else None} for r in linhas]
+
+
+def _projeto_orbital(row: sqlite3.Row, rotas: list[sqlite3.Row], recursos: list[sqlite3.Row],
+                     regras: Regras | None = None) -> Projeto:
     rec = [Recurso(r["nome"], r["usado"], r["limite"], r["unidade"]) for r in recursos]
     banco = next((r for r in recursos if r["unidade"] == "B" and r["nome"].lower().startswith("armazenamento")), None)
     return Projeto(
@@ -328,16 +424,17 @@ def _projeto_orbital(row: sqlite3.Row, rotas: list[sqlite3.Row], recursos: list[
         commits_7d=row["commits_7d"],
         dias_sem_commit=row["dias_sem_commit"],
         recursos=rec,
+        regras=regras or Regras(),
         rotas=[Rota(r["nome"], r["url"], r["tipo"], bool(r["monitorar"]),
                     None if r["ok"] is None else bool(r["ok"])) for r in rotas],
     )
 
 
-def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool) -> dict:
+def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool, regras: Regras | None = None) -> dict:
     pid = row["id"]
     rotas = con.execute("SELECT * FROM rotas WHERE projeto_id = ? ORDER BY ordem, id", (pid,)).fetchall()
     recursos = con.execute("SELECT * FROM recursos WHERE projeto_id = ? ORDER BY ordem, id", (pid,)).fetchall()
-    d = para_sistema(_projeto_orbital(row, rotas, recursos))
+    d = para_sistema(_projeto_orbital(row, rotas, recursos, regras or carregar_regras(con)))
     d.update({"id": pid, "status": row["status"], "pasta": row["pasta"], "repositorio": row["repositorio"],
               "env_nomes": json.loads(row["env_nomes"]), "portas": json.loads(row["portas"]),
               "varrido_em": quando_relativo(row["varrido_em"]) if row["varrido_em"] else None,
@@ -403,7 +500,8 @@ def _neon_info(con: sqlite3.Connection, pid: int) -> dict | None:
 
 def listar(con: sqlite3.Connection) -> list[dict]:
     rows = con.execute("SELECT * FROM projetos ORDER BY criado_em, id").fetchall()
-    return [_montar(con, r, completo=False) for r in rows]
+    regras = carregar_regras(con)
+    return [_montar(con, r, completo=False, regras=regras) for r in rows]
 
 
 def obter(con: sqlite3.Connection, slug: str) -> dict | None:

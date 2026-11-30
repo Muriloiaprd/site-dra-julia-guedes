@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from hangar.repositorio import agora, registrar_evento
+from hangar.repositorio import agora, carregar_regras, registrar_evento
 
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # o servidor roda com pythonw (sem console)
 FALHAS_PARA_CAIR = 2  # produção só "cai" depois de 2 checagens seguidas sem resposta
@@ -115,11 +115,12 @@ def checar_url(url: str, timeout: float = 10) -> tuple[bool, int | None]:
     return ok, round((time.perf_counter() - inicio) * 1000)
 
 
-def aplicar_rota(con: sqlite3.Connection, rota: sqlite3.Row, respondeu: bool, ms: int | None) -> None:
+def aplicar_rota(con: sqlite3.Connection, rota: sqlite3.Row, respondeu: bool, ms: int | None,
+                 falhas_para_cair: int = FALHAS_PARA_CAIR) -> None:
     falhas = 0 if respondeu else rota["falhas_seguidas"] + 1
     antes = None if rota["ok"] is None else bool(rota["ok"])
     # em produção, uma falha só ainda não é queda
-    uma_falha_so = rota["tipo"] == "producao" and not respondeu and falhas < FALHAS_PARA_CAIR
+    uma_falha_so = rota["tipo"] == "producao" and not respondeu and falhas < falhas_para_cair
     novo = antes if uma_falha_so else respondeu
     with con:
         con.execute(
@@ -140,7 +141,8 @@ def coletar_rotas(con: sqlite3.Connection, checar: Callable[[str], tuple[bool, i
         return "nenhuma rota monitorada"
     with ThreadPoolExecutor(max_workers=8) as ex:
         resultados = list(ex.map(lambda r: checar(r["url"]), rotas))
+    falhas = carregar_regras(con).falhas_para_cair
     for rota, (respondeu, ms) in zip(rotas, resultados, strict=True):
-        aplicar_rota(con, rota, respondeu, ms)
+        aplicar_rota(con, rota, respondeu, ms, falhas)
     no_ar = sum(1 for ok, _ in resultados if ok)
     return f"{no_ar} de {len(rotas)} rotas respondendo"

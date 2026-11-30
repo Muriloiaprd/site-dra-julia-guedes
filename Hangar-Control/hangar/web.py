@@ -37,6 +37,7 @@ def _sistema() -> dict:
     return {
         "demonstracao": False,
         "coletado_em": agenda.ultima_coleta(con),
+        "coleta_velha_min": agenda.coleta_velha(con),
         "planetas": planetas,
         "placar": placar(planetas),
         "alertas": [
@@ -247,13 +248,42 @@ def registro():
     return render_template("registro.html", aba="registro", dias=repo.registro_geral(conexao()))
 
 
-@bp.get("/em-breve/<nome>")
-def em_breve(nome: str):
-    fases = {"controle": ("Controle", 6)}
-    if nome not in fases:
+@bp.get("/controle")
+def controle():
+    con = conexao()
+    return render_template(
+        "controle.html", aba="controle", abertos=repo.alertas_guardados(con, abertos=True),
+        fechados=repo.alertas_guardados(con, abertos=False, limite=10), regras=repo.carregar_regras(con),
+        coletas=agenda.estado_coletas(con), coleta_velha=agenda.coleta_velha(con), push=_push_info(con),
+    )
+
+
+def _push_info(con) -> dict | None:
+    try:
+        from hangar import avisos
+    except ImportError:
+        return None
+    return avisos.info(con)
+
+
+@bp.post("/controle/regras")
+def controle_regras():
+    try:
+        repo.salvar_regras(conexao(), request.form)
+        repo.sincronizar_alertas(conexao())
+        flash("Regras salvas.", "ok")
+    except repo.ErroCadastro as e:
+        flash(str(e), "erro")
+    return redirect(url_for("central.controle") + "#regras")
+
+
+@bp.post("/coletar/<nome>")
+def coletar_uma(nome: str):
+    if nome not in agenda.INTERVALOS:
         abort(404)
-    titulo, fase = fases[nome]
-    return render_template("em_breve.html", titulo=titulo, fase=fase, aba=nome)
+    ok, detalhe = agenda.rodar(conexao(), nome)
+    flash(("Feito: " if ok else "Problema: ") + detalhe, "ok" if ok else "erro")
+    return redirect(url_for("central.controle") + "#coletas")
 
 
 # ── API e PWA ─────────────────────────────────────────────────────

@@ -67,6 +67,20 @@ a { color: inherit; }
 }
 .alternar button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); color: var(--tinta); }
 
+.aviso-velho {
+  margin: 12px 0 0; font-size: 12.5px; color: var(--atencao);
+  background: rgba(217, 182, 106, 0.1); border: 1px solid rgba(217, 182, 106, 0.4); border-radius: 12px; padding: 8px 12px;
+}
+.regras-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.regras-grade label { margin-top: 0 !important; }
+.coleta { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.coleta + .coleta { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.coleta .info { flex: 1; min-width: 0; }
+.coleta .info .sub { margin: 0; overflow-wrap: anywhere; }
+.coleta form { margin: 0; }
+.ponto-estado { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--tinta-3); }
+.ponto-estado.ok { background: var(--ok); }
+.ponto-estado.falha { background: var(--critico); }
 .aviso-demo {
   margin: 12px 0 0; font-size: 12px; color: var(--atencao);
   border: 1px dashed rgba(217, 182, 106, 0.45); border-radius: 12px; padding: 6px 10px;

@@ -121,6 +121,24 @@ MIGRACOES: list[str] = [
     """
     ALTER TABLE projetos ADD COLUMN sem_neon INTEGER NOT NULL DEFAULT 0;
     """,
+    # 6: regras ajustáveis e alertas guardados (Fase 6)
+    """
+    CREATE TABLE config (
+        chave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL
+    );
+    CREATE TABLE alertas (
+        id INTEGER PRIMARY KEY,
+        projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+        chave TEXT NOT NULL,
+        nivel TEXT NOT NULL,
+        texto TEXT NOT NULL,
+        aberto_em TEXT NOT NULL,
+        fechado_em TEXT,
+        notificado INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX alertas_abertos ON alertas (projeto_id, chave) WHERE fechado_em IS NULL;
+    """,
 ]
 
 
