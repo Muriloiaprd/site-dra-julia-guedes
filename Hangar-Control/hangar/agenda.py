@@ -21,6 +21,7 @@ INTERVALOS = {  # segundos
     "git": 60 * 60,
     "varredura": 60 * 60,
     "neon": 6 * 60 * 60,
+    "backup": 24 * 60 * 60,
 }
 
 
@@ -33,6 +34,11 @@ def _executar(con: sqlite3.Connection, nome: str) -> str:
         return f"{repo.aplicar_varredura_todos(con)} pastas varridas"
     if nome == "neon":
         return neon.coletar_neon(con)
+    if nome == "backup":
+        from hangar import PASTA_PROJETO
+        from hangar.backup import fazer_backup
+
+        return f"cópia em {fazer_backup(con, PASTA_PROJETO / 'backups').name}"
     raise ValueError(nome)
 
 
@@ -83,7 +89,8 @@ def coleta_velha(con: sqlite3.Connection, ref: datetime | None = None) -> int | 
 
 def estado_coletas(con: sqlite3.Connection) -> list[dict]:
     linhas = {r["nome"]: r for r in con.execute("SELECT * FROM coletas")}
-    nomes = {"rotas": "Rotas no ar", "git": "Git das pastas", "varredura": "Varredura das pastas", "neon": "Banco no Neon"}
+    nomes = {"rotas": "Rotas no ar", "git": "Git das pastas", "varredura": "Varredura das pastas",
+             "neon": "Banco no Neon", "backup": "Backup do Hangar"}
     saida = []
     for nome, seg in INTERVALOS.items():
         r = linhas.get(nome)
@@ -128,7 +135,7 @@ class Agenda(threading.Thread):
         try:
             while not self.parar.is_set():
                 # varredura antes do git: o git usa a pasta, a varredura atualiza composição
-                for nome in sorted(vencidas(con), key=["varredura", "git", "neon", "rotas"].index):
+                for nome in sorted(vencidas(con), key=["varredura", "git", "neon", "rotas", "backup"].index):
                     ok, detalhe = rodar(con, nome)
                     log.info("coleta %s: %s", nome, detalhe)
                 self.resumo_se_for_hora(con)

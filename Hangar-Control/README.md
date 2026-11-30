@@ -2,48 +2,84 @@
 
 Central dos meus projetos, desenhada como um **sistema orbital**: o sol é o Hangar e cada projeto é um planeta.
 
-- **Tamanho do planeta:** banco usado (escala log).
-- **Velocidade:** commits nos últimos 7 dias. Planeta parado não gira.
-- **Órbita:** interna = no ar, do meio = desligado ou só local, externa = parado ou arquivado.
-- **Halo:** alerta (vermelho = crítico, amarelo = atenção).
-- **Anéis:** recursos. **Luas:** rotas.
+| No desenho | Significa |
+|---|---|
+| Tamanho do planeta | banco usado (escala log) |
+| Velocidade | commits dos últimos 7 dias (parado não gira) |
+| Órbita | interna = no ar agora, meio = desligado/local, fora = parado, pausado ou arquivado |
+| Halo | alerta (vermelho = crítico, amarelo = atenção) |
+| Anéis | recursos (Neon ou medidos à mão) |
+| Luas | rotas (links); acesa = responde |
 
-Planejamento: [docs/PLANEJAMENTO_2026-11-29.md](docs/PLANEJAMENTO_2026-11-29.md).
+Planejamento e andamento: [docs/PLANEJAMENTO_2026-11-29.md](docs/PLANEJAMENTO_2026-11-29.md).
 
-## Rodar
+## Endereços
+
+- No PC: <http://127.0.0.1:5055/central/>
+- No iPhone: `https://murilo.tailf0dcb1.ts.net:8443/central/`. No Safari, use Compartilhar → Adicionar à Tela de Início e abra pelo ícone. Os avisos só funcionam assim.
+
+## Ligar
+
+- **Sozinho:** o atalho `Hangar Control` na Inicialização do Windows liga o servidor ao entrar. Quem cria o atalho é o `instalar_inicio.bat`: rode com dois cliques no Explorer, não de dentro do app Claude, porque o app grava numa pasta virtual que o Windows não vê.
+- **À mão:** `iniciar_hangar.bat` liga o servidor e abre no navegador. Se já estiver ligado, não abre outro.
+- **Depois de mudar o código:** feche o `pythonw.exe` que está na porta 5055 e ligue de novo.
 
 ```powershell
 cd "C:\Cloude Code\Hangar-Control"
 uv sync
-uv run python servir.py      # uso diário: waitress em 127.0.0.1:5055
-uv run python dev.py         # desenvolvimento: recarrega sozinho, porta 5056
+uv run python servir.py      # uso diário: waitress em 127.0.0.1:5055 + agenda de coletas
+uv run python dev.py         # desenvolvimento: recarrega sozinho, porta 5056, sem agenda
 uv run pytest
 ```
 
-Abrir no PC em <http://127.0.0.1:5055/central/>.
-
-## iPhone (Tailscale)
-
-O app fica num caminho da porta 8443; a raiz dela continua sendo do Kactus Controle:
+Publicação no Tailscale (já feita; o `tailscale serve` lembra sozinho depois de reiniciar). Rode pelo **PowerShell**, porque no Git Bash o `/central` vira um caminho do Windows:
 
 ```powershell
 tailscale serve --bg --https=8443 --set-path=/central http://127.0.0.1:5055/central
 ```
 
-Rode pelo **PowerShell**: no Git Bash, o `/central` vira um caminho do Windows.
+## Segredos (`.env`, fora do Git)
 
-No iPhone, abra `https://murilo.tailf0dcb1.ts.net:8443/central/` no Safari e toque em Compartilhar → Adicionar à Tela de Início.
+- `NEON_API_KEY`: lida na hora, não precisa reiniciar.
+- `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY`: geradas pelo próprio Hangar para o push. Não troque, senão o iPhone para de receber.
+
+## O que roda sozinho (agenda no `servir.py`)
+
+| Tarefa | Frequência |
+|---|---|
+| Rotas no ar | 5 min |
+| Git e varredura das pastas | 1 h |
+| Banco no Neon | 6 h (a cada minuto enquanto não houver chave) |
+| Backup do banco do Hangar em `backups/` (guarda 14) | 1 dia |
+| Resumo semanal no iPhone | domingo a partir das 20h |
+
+Depois de cada coleta, os alertas abrem e fecham sozinhos, e cada alerta novo vira um push (uma vez só).
+
+## Cadastrar um projeto novo
+
+- **Pela tela:** aba **Novo planeta**. Escolha a pasta; a composição é detectada sozinha.
+- **Por programa (é o que o Claude usa):**
+
+```powershell
+$t = Get-Content "C:\Cloude Code\Hangar-Control\dados\token-api.txt"
+$corpo = @{ nome = "Meu App"; proposito = "Do que se trata"; pasta = "C:\Cloude Code\meu-app" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5055/central/api/planetas" -Headers @{ "X-Hangar-Token" = $t } -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($corpo))
+```
+
+Campos aceitos: `nome` (obrigatório), `proposito`, `pasta`, `composicao` (lista), `rotas` (lista de `{nome, url, tipo, monitorar}`; tipo `producao`, `iphone`, `local`, `repo` ou `docs`), `manual` e `cor`.
 
 ## Estrutura
 
-- `hangar/orbita.py`: traduz os dados de um projeto em tamanho, velocidade, órbita e halo (funções puras, testadas).
-- `hangar/db.py`: SQLite local (`dados/hangar.db`, fora do Git) com migrações por `PRAGMA user_version`.
-- `hangar/repositorio.py`: cadastro (projetos, rotas, recursos, composição, missões, registro de voo).
+- `hangar/orbita.py`: traduz os dados em tamanho, velocidade, órbita e halo, com as regras ajustáveis (funções puras).
+- `hangar/db.py`: SQLite local (`dados/hangar.db`), com migrações por `PRAGMA user_version`.
+- `hangar/repositorio.py`: cadastro, regras, alertas guardados e registro de voo.
 - `hangar/seed.py`: primeira carga com os projetos que já existiam.
 - `hangar/web.py`: telas e API debaixo de `/central`.
 - `hangar/varredura.py`: lê a pasta (composição, nomes do .env, portas).
 - `hangar/coletores.py`: Git da pasta e "está no ar?" das rotas.
-- `hangar/agenda.py`: roda as coletas em segundo plano (só no `servir.py`).
-- `hangar/neon.py`: uso do banco no Neon (precisa de `NEON_API_KEY` no `.env`, lida na hora, sem reiniciar).
+- `hangar/neon.py`: uso do banco no Neon.
+- `hangar/avisos.py`: push no iPhone e resumo semanal.
+- `hangar/backup.py`: backup diário.
+- `hangar/agenda.py`: roda tudo em segundo plano (só no `servir.py`).
 - `hangar/static/js/orbita.js`: motor do sistema orbital (SVG + requestAnimationFrame).
 - `hangar/static/js/planeta.js`: cena da ficha (anéis e luas).

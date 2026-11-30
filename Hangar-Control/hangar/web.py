@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 from pathlib import Path
 
 from flask import (
@@ -17,7 +18,7 @@ from flask import (
     url_for,
 )
 
-from hangar import agenda, conexao, neon
+from hangar import agenda, conexao, csrf, neon
 from hangar import repositorio as repo
 from hangar.orbita import placar
 
@@ -275,6 +276,43 @@ def controle_regras():
     except repo.ErroCadastro as e:
         flash(str(e), "erro")
     return redirect(url_for("central.controle") + "#regras")
+
+
+def token_api() -> str:
+    """Token da API local de cadastro (dados/token-api.txt), criado no primeiro uso."""
+    import secrets
+
+    arquivo = Path(current_app.config["HANGAR_DB"]).parent / "token-api.txt"
+    if not arquivo.exists():
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        arquivo.write_text(secrets.token_urlsafe(32), encoding="utf-8")
+    return arquivo.read_text(encoding="utf-8").strip()
+
+
+@bp.post("/api/planetas")
+@csrf.exempt
+def api_criar_planeta():
+    """Cadastro por programa (o Claude usa ao criar um projeto novo).
+
+    Exige o cabeçalho X-Hangar-Token com o conteúdo de dados/token-api.txt.
+    Corpo JSON: nome (obrigatório), proposito, pasta, composicao [..], rotas [{nome,url,tipo,monitorar}], manual.
+    """
+    if not hmac.compare_digest(request.headers.get("X-Hangar-Token", ""), token_api()):
+        return jsonify({"ok": False, "erro": "token inválido"}), 401
+    d = request.get_json(silent=True) or {}
+    con = conexao()
+    try:
+        slug = repo.criar_projeto(con, d.get("nome", ""), d.get("cor") or None, d.get("proposito", ""),
+                                  pasta=d.get("pasta", ""), manual=d.get("manual", ""))
+        if d.get("composicao"):
+            repo.definir_composicao(con, slug, list(d["composicao"]))
+        if d.get("rotas"):
+            repo.definir_rotas(con, slug, list(d["rotas"]))
+        if d.get("pasta"):
+            repo.aplicar_varredura(con, slug)
+    except repo.ErroCadastro as e:
+        return jsonify({"ok": False, "erro": str(e)}), 400
+    return jsonify({"ok": True, "slug": slug, "url": url_for("central.planeta", slug=slug)}), 201
 
 
 @bp.get("/push/chave")

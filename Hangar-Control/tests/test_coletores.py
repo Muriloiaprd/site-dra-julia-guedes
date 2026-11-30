@@ -138,7 +138,7 @@ def test_checar_url_com_servidor_local():
 
 
 def test_agenda_vencidas_e_rodar(con):
-    assert set(agenda.vencidas(con)) == {"rotas", "git", "varredura", "neon"}
+    assert set(agenda.vencidas(con)) == {"rotas", "git", "varredura", "neon", "backup"}
     ok, detalhe = agenda.rodar(con, "rotas")
     assert ok and detalhe == "nenhuma rota monitorada"
     assert "rotas" not in agenda.vencidas(con)

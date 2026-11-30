@@ -1,7 +1,11 @@
 // Service worker do Hangar: rede primeiro; sem rede (PC desligado), mostra a tela offline.
-const CACHE = "hangar-v2";
+const CACHE = "hangar-v3";
 const OFFLINE = "/central/static/offline.html";
-const SHELL = [OFFLINE, "/central/static/css/hangar.css", "/central/static/icons/icone-192.png"];
+const SHELL = [
+  OFFLINE, "/central/static/css/hangar.css", "/central/static/icons/icone-192.png",
+  "/central/static/fonts/unbounded-latin.woff2", "/central/static/fonts/space-grotesk-latin.woff2",
+  "/central/static/fonts/jetbrains-mono-latin.woff2",
+];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

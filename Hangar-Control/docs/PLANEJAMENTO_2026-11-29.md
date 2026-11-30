@@ -2,7 +2,7 @@
 
 > Planejamento de 2026-11-29. Porta local definida: **5055** (a 5050 já tem um serviço UDP nesta máquina).
 >
-> **Andamento (2026-11-29):**
+> **Andamento (2026-11-29 e 30):**
 > - Fase 0 feita: servidor na 5055 e `/central` publicado na 8443, com o Controle intacto na raiz.
 > - Fase 1 feita e aprovada: motor orbital, ficha com anéis e luas, modo lista, movimento reduzido.
 > - Fase 2 feita: cadastro em SQLite (`dados/hangar.db`, fora do Git) com os 4 projetos atuais semeados, só com dados de cadastro e sem números inventados. Novo planeta (com animação de nascimento), Editar ficha (rotas, recursos à mão, composição, manual, status), missões clicáveis, registro de voo automático, exclusão com confirmação, CSRF e conferência de Origin.
@@ -17,7 +17,20 @@
 >   - A chave é lida do `.env` na hora: sem chave, a agenda confere de novo a cada minuto.
 >   - A Vercel saiu do plano (era só para o Dunilo).
 >   - Primeira medição real: Kactus 16% do armazenamento e 49% da computação; Finanças 3%. O projeto "Hangar Control" que apareceu no Neon ficou ligado ao planeta Hangar, vazio.
-> - Pendente: as fontes ainda vêm do Google Fonts (falta autorização para baixar).
+> - Fase 6 feita: tela Controle.
+>   - Regras ajustáveis: amarelo/vermelho em %, dias para "parado", falhas para "caiu".
+>   - Alertas guardados com chave estável: abrem uma vez, fecham sozinhos e avisam de novo só se piorarem.
+>   - Aviso de coleta velha; estado de cada coleta com botão "Rodar".
+> - Fase 7 feita: Web Push no iPhone.
+>   - Chaves VAPID geradas pelo Hangar e guardadas no `.env`.
+>   - Botões ativar/desativar e mandar teste; um push por alerta novo; resumo semanal no domingo às 20h.
+>   - Falta só você tocar em "Ativar avisos" no iPhone, com o app instalado.
+> - Fase 8 feita: o Hangar ficou autônomo.
+>   - Atalho "Hangar Control" na Inicialização do Windows, criado pelo `instalar_inicio.bat` rodado via Explorer (o app Claude grava numa pasta virtual). Se já houver um Hangar na porta, o novo sai sozinho.
+>   - Log em `dados/hangar.log`; backup diário em `backups/` (guarda 14).
+>   - Fontes guardadas no app (OFL), sem Google Fonts.
+>   - API local `POST /central/api/planetas` com token em `dados/token-api.txt`, e a regra na memória do Claude: "projeto novo nasce no Hangar".
+> - **Planejamento FECHADO em 2026-11-30.** Todas as fases (0 a 8) foram feitas.
 
 ## Contexto
 Seus projetos (Kactus, Mago das Finanças, Dunilo.GG, Site Dra. Julia) estão espalhados: banco no Neon, deploy na Vercel, portas do Tailscale. Não existe um lugar que diga, de cada um, o que é, com o que foi feito, onde acessa, como roda hoje e se está faltando recurso. O **Hangar Control** junta tudo isso num só lugar. Os números vêm sozinhos quando dá, e os avisos chegam na tela e no iPhone.

@@ -1,0 +1,6 @@
+Fontes guardadas no Hangar Control (subconjunto latino, baixadas do Google Fonts em 2026-11-30).
+Todas sob a SIL Open Font License 1.1 (https://openfontlicense.org):
+
+- Unbounded: Copyright 2022 The Unbounded Project Authors
+- Space Grotesk: Copyright 2020 The Space Grotesk Project Authors
+- JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors
