@@ -34,6 +34,7 @@ flowchart TD
     { tipo: "cálculo", nome: "Segredos", acao: "Lidos do .env a cada uso (chave nova vale sem reiniciar); nunca vão para o banco nem para a tela; os testes nunca leem o .env real.", onde: "hangar/segredos.py:17", no: "ENV" },
     { tipo: "cálculo", nome: "Primeira carga", acao: "Com o banco vazio, entram os projetos que já existiam, só com cadastro (sem números inventados), e a pasta é varrida.", onde: "hangar/seed.py:1" },
     { tipo: "API", nome: "Saúde", api: "GET /central/saude", acao: "Responde {ok: true} sem tocar no banco.", onde: "hangar/web.py:330" },
+    { tipo: "cálculo", nome: "Versão nos arquivos estáticos", acao: "Todo CSS, JS e ícone sai com ?v=<data de modificação>: o app do iPhone nunca mistura página nova com estilo velho.", onde: "hangar/__init__.py:125" },
     { tipo: "cálculo", nome: "PWA e offline", acao: "Manifest com escopo /central/, ícones, service worker servido em /central/sw.js; rede primeiro e, sem rede, a tela offline; CSS, ícone e fontes guardados.", onde: "hangar/static/js/sw.js:1" },
   ],
 });

@@ -41,7 +41,10 @@
     if (!corpo) return;
     let y0 = null, dy = 0, t0 = 0, arrastando = false;
     corpo.addEventListener("touchstart", (e) => {
-      if (corpo.scrollTop > 0 || e.touches.length !== 1) { y0 = null; return; }
+      // só a faixa de cima (alça e título) arrasta; botões, campos e o resto da folha ficam livres
+      const topo = corpo.getBoundingClientRect().top + 64;
+      if (corpo.scrollTop > 0 || e.touches.length !== 1 || e.touches[0].clientY > topo
+          || e.target.closest("button, input, select, textarea, a")) { y0 = null; return; }
       y0 = e.touches[0].clientY; dy = 0; t0 = performance.now(); arrastando = false;
     }, { passive: true });
     corpo.addEventListener("touchmove", (e) => {
@@ -57,7 +60,7 @@
       if (y0 === null) return;
       const rapido = dy / Math.max(1, performance.now() - t0) > 0.6;
       corpo.classList.remove("arrastando");
-      if (arrastando && (dy > 90 || (rapido && dy > 30))) {
+      if (arrastando && (dy > 120 || (rapido && dy > 70))) {
         corpo.style.transform = "translateY(110%)";
         setTimeout(() => { pop.close(); corpo.style.transform = ""; }, reduzido ? 0 : 200);
       } else {

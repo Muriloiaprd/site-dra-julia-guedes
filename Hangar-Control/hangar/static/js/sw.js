@@ -1,5 +1,5 @@
 // Service worker do Hangar: rede primeiro; sem rede (PC desligado), mostra a tela offline.
-const CACHE = "hangar-v3";
+const CACHE = "hangar-v4";
 const OFFLINE = "/central/static/offline.html";
 const SHELL = [
   OFFLINE, "/central/static/css/hangar.css", "/central/static/icons/icone-192.png",

@@ -537,14 +537,14 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .en-outro input { flex: 1; min-width: 0; }
 
 /* pop-up das peças: folha que sobe de baixo */
-.f-pop { padding: 0; border: 0; background: transparent; color: var(--tinta); width: 100%; max-width: 480px; max-height: 88vh; margin: auto auto 0; }
+.f-pop { padding: 0; border: 0; background: transparent; color: var(--tinta); width: 100%; max-width: 480px; max-height: 88vh; max-height: 88dvh; margin: auto auto 0; }
 .f-pop::backdrop { background: rgba(4, 3, 16, 0.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 .f-pop[open] { animation: f-sobe 0.28s cubic-bezier(.2, .8, .2, 1); }
 @keyframes f-sobe { from { transform: translateY(40px); opacity: 0; } }
-.f-pop-corpo { max-height: 88vh; overflow-y: auto; padding: 10px 20px calc(env(safe-area-inset-bottom) + 20px);
+.f-pop-corpo { max-height: 88vh; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; padding: 10px 20px calc(env(safe-area-inset-bottom) + 20px);
   background: linear-gradient(180deg, #1d1850, #120f33); border: 1px solid var(--vidro-borda); border-bottom: 0; border-radius: 26px 26px 0 0;
   box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5); }
-.f-pop-alca { width: 40px; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.25); margin: 0 auto 14px; }
+.f-pop-alca { width: 40px; height: 5px; touch-action: none; border-radius: 5px; background: rgba(255, 255, 255, 0.25); margin: 0 auto 14px; }
 .f-pop-area { margin: 0; font: 600 12.5px var(--f-texto); color: var(--cor-a); letter-spacing: 0.4px; }
 .f-pop-nome { margin: 2px 0 2px; font: 500 24px/1.2 var(--f-titulo); }
 .f-pop-nome .f-versao { font-size: 13px; vertical-align: 4px; }
@@ -598,7 +598,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 @keyframes vazio-gira { to { transform: rotate(360deg); } }
 
 /* folha que segue o dedo */
-.f-pop-corpo { transition: transform 0.25s cubic-bezier(.2, .8, .2, 1); touch-action: pan-y; }
+.f-pop-corpo { transition: transform 0.25s cubic-bezier(.2, .8, .2, 1); }
 .f-pop-corpo.arrastando { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -629,15 +629,6 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 @media (prefers-reduced-motion: reduce) { .en-anel .frente { transition: none; } }
 
 
-/* planeta que vira a ficha: transição entre páginas (Chrome 126+, Safari 18.2+); sem suporte, fica o zoom */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-}
-.planeta-voo { position: fixed; z-index: 70; border-radius: 50%; pointer-events: none; view-transition-name: planeta;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c), white 45%), var(--c) 60%, color-mix(in srgb, var(--c), #05040f 55%)); }
-.pg-planeta .cena-planeta { view-transition-name: planeta; }
-::view-transition-group(planeta) { animation-duration: 0.55s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
 
 /* ══ Layout de PC (a partir de 1024 px). No celular nada daqui vale. ══ */
 @media (min-width: 1024px) {

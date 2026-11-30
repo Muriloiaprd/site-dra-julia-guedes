@@ -121,6 +121,14 @@ def criar_app(config: dict | None = None) -> Flask:
 
     app.register_blueprint(bp)
 
+    @app.url_defaults
+    def _versao_estatico(endpoint: str, valores: dict) -> None:
+        """?v=<modificação> nos arquivos estáticos: o app do iPhone não mistura página nova com CSS/JS velho."""
+        if endpoint == "central.static" and "filename" in valores and "v" not in valores:
+            arquivo = Path(bp.static_folder) / valores["filename"]
+            if arquivo.is_file():
+                valores["v"] = int(arquivo.stat().st_mtime)
+
     @app.get("/")
     def raiz():
         return redirect(f"{PREFIXO}/")
