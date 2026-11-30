@@ -15,6 +15,17 @@ Planejamento e andamento: [docs/PLANEJAMENTO_2026-11-29.md](docs/PLANEJAMENTO_20
 
 Fluxograma funcional (telas, botões, rotas, coletas, com arquivo:linha): [docs/fluxograma/index.html](docs/fluxograma/index.html). Mudança funcional no Hangar atualiza o fluxograma no mesmo commit (áreas em `docs/fluxograma/areas/`, data e histórico em `meta.js`). Publicado como página privada em <https://claude.ai/artifact/MCBBwMQg6PEN6BhSUXRSBZ>: depois de mexer no fluxograma, republicar com o mesmo `index.html` e os arquivos de `areas/`.
 
+## Abas
+
+- **Sistema:** as órbitas. Tocar num planeta abre a ficha, com composição por área (toque numa peça para ver o que ela é), recursos, endereços, manual de voo, missões e registro.
+- **Arquivos:** os documentos `.md` e `.txt` de cada projeto, por pasta e com busca, formatados para ler. Só leitura, e nunca `.env` nem pastas de dependência.
+- **Agentes:** os agentes do Claude Code de cada projeto (`<pasta>/.claude/agents/*.md`) e os de Todos os projetos (`C:\Cloude Code\.claudegents`).
+  - Criar e editar segue o modelo **Nome, Descrição, Tools, Modelo e Corpo** (O que faz + Passo a passo), com modelos prontos e prévia do arquivo.
+  - Apagar guarda uma cópia em `dados/agentes-apagados/`.
+  - O agente de um projeto só vale com o Claude aberto na pasta daquele projeto.
+- **Registro:** a linha do tempo de todos os planetas.
+- **Controle:** alertas, avisos no iPhone, regras e coletas.
+
 ## Endereços
 
 - No PC: <http://127.0.0.1:5055/central/>

@@ -8,6 +8,8 @@
 > - Fase 3 feita: aba Arquivos (lista, documentos por pasta com busca, leitura formatada com mistune).
 > - Fase 4 feita: aba Agentes (listar e ver). Conferido na documentação do Claude Code: os agentes são procurados subindo da pasta da sessão até a raiz do repositório, então os de um projeto só valem com o Claude aberto na pasta dele; a tela avisa.
 > - Fase 5 feita: criar, editar e apagar agentes (modelo, tools em lista, modelos prontos, prévia exata, cópia ao apagar); .gitignore libera `.claude/agents`; modelo de agente descrito no CLAUDE.md da raiz.
+> - Fase 6 feita: fluxograma com as áreas 09 e 10 (republicado), README com as abas, memória atualizada.
+> - **Planejamento FECHADO em 2026-11-30.** Falta só você conferir no iPhone.
 
 ## Contexto
 Você quer quatro coisas no Hangar Control:
