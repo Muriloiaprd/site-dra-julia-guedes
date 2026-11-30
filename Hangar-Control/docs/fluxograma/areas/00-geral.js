@@ -1,0 +1,44 @@
+// Área 00 — Mapa geral: como se entra no Hangar e como as telas se ligam.
+HANGAR_MAPA.areas.push({
+  id: "geral",
+  n: 0,
+  titulo: "Mapa geral",
+  resumo:
+    "O Hangar Control roda no PC: um Flask servido pelo waitress em 127.0.0.1:5055, que liga sozinho com o Windows pelo atalho \"Hangar Control\" da Inicialização. No iPhone, abre pelo Tailscale em :8443/central (a raiz da 8443 é do Kactus Controle) e pode ser instalado como app na Tela de Início. Tudo fica debaixo de /central. As quatro abas da barra de baixo são Sistema, Registro, Novo planeta e Controle; a ficha de cada planeta abre a partir do Sistema, da lista ou de um alerta.",
+  rotas: ["/", "/central/", "/central/planeta/<slug>", "/central/novo", "/central/registro", "/central/controle"],
+  arquivos: ["hangar/__init__.py", "hangar/web.py", "hangar/templates/base.html", "servir.py", "instalar_inicio.bat", "iniciar_hangar.bat"],
+  diagramas: [
+    {
+      titulo: "Pontos de entrada e mapa das telas",
+      nota: "Seta tracejada = redirecionamento automático.",
+      mermaid: `
+flowchart TD
+  WIN("Entrar no Windows"):::acao --> LNK["Atalho Hangar Control<br/>na Inicialização"]:::ext --> SRV[["servir.py<br/>waitress 127.0.0.1:5055 + agenda"]]:::calc
+  PC("Navegador do PC<br/>127.0.0.1:5055"):::acao --> RAIZ["/"]:::estado
+  RAIZ -.-> SIS
+  IPH("iPhone · ícone da Tela de Início<br/>:8443/central pelo Tailscale"):::acao --> TS["tailscale serve<br/>--set-path=/central"]:::ext --> NO{"Servidor no ar?"}:::decisao
+  NO -->|não| OFF["O Hangar está fora de alcance<br/>offline.html (service worker)"]:::erro
+  NO -->|sim| SIS
+  subgraph ABAS["Barra de baixo"]
+    SIS["Sistema<br/>órbitas e planetas"]:::tela
+    REG["Registro de voo"]:::tela
+    NOV["Novo planeta"]:::tela
+    CTL["Controle<br/>alertas, regras, coletas, avisos"]:::tela
+  end
+  SIS -->|tocar no planeta| FICHA["Ficha do planeta"]:::tela
+  CTL -->|tocar no alerta| FICHA
+  REG -->|tocar no evento| FICHA
+  FICHA -->|Editar ficha| EDT["Editar ficha"]:::tela
+  NOV -->|Colocar em órbita| SIS
+`,
+    },
+  ],
+  inventario: [
+    { tipo: "tela", nome: "Raiz /", acao: "Redireciona para /central/, onde mora tudo.", onde: "hangar/__init__.py:124", no: "RAIZ" },
+    { tipo: "estado", nome: "Hangar fora de alcance", acao: "Com o PC desligado ou fora do Tailscale, o service worker mostra a tela offline guardada.", msg: "O Hangar está fora de alcance · O PC pode estar desligado ou fora do Tailscale. Ligue o PC e abra de novo.", onde: "hangar/static/offline.html:1", no: "OFF" },
+    { tipo: "card", nome: "Barra de baixo", acao: "Sistema, Registro, Novo planeta e Controle; a aba atual fica destacada.", onde: "hangar/templates/base.html:27", no: "SIS,REG,NOV,CTL" },
+    { tipo: "API", nome: "Publicação no iPhone", acao: "tailscale serve --bg --https=8443 --set-path=/central http://127.0.0.1:5055/central (só na tailnet, nunca Funnel).", onde: "README.md", no: "TS" },
+    { tipo: "cálculo", nome: "Servidor de uso diário", acao: "Waitress na 5055 com ProxyFix; sai quieto se já houver um Hangar na porta; log em dados/hangar.log; liga a agenda de coletas.", onde: "servir.py:36", no: "SRV" },
+    { tipo: "botão", nome: "Atalho da Inicialização", acao: "Criado pelo instalar_inicio.bat (rodar pelo Explorer: o app Claude grava numa pasta virtual).", onde: "instalar_inicio.bat:1", no: "LNK,WIN" },
+  ],
+});
