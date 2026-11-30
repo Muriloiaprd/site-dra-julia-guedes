@@ -277,6 +277,52 @@ def controle_regras():
     return redirect(url_for("central.controle") + "#regras")
 
 
+@bp.get("/push/chave")
+def push_chave():
+    from hangar import avisos
+
+    return jsonify({"chave": avisos.garantir_chaves()[1]})
+
+
+@bp.post("/push/inscrever")
+def push_inscrever():
+    from hangar import avisos
+
+    dados = request.get_json(silent=True) or {}
+    try:
+        avisos.inscrever(conexao(), dados.get("inscricao") or {}, dados.get("aparelho", ""))
+    except repo.ErroCadastro as e:
+        return jsonify({"ok": False, "erro": str(e)}), 400
+    return jsonify({"ok": True})
+
+
+@bp.post("/push/cancelar")
+def push_cancelar():
+    from hangar import avisos
+
+    dados = request.get_json(silent=True) or {}
+    avisos.cancelar(conexao(), dados.get("endpoint", ""))
+    return jsonify({"ok": True})
+
+
+@bp.post("/push/teste")
+def push_teste():
+    from hangar import avisos
+
+    n = avisos.enviar(conexao(), "Hangar Control", "Teste de aviso: está funcionando.", tag="teste")
+    flash(f"Teste enviado para {n} aparelho{'s' if n != 1 else ''}." if n else
+          "Nenhum aparelho recebeu. Ative os avisos no iPhone primeiro.", "ok" if n else "erro")
+    return redirect(url_for("central.controle") + "#avisos")
+
+
+@bp.post("/push/resumo")
+def push_resumo():
+    ligado = request.form.get("resumo_semanal") == "1"
+    repo.gravar_config(conexao(), "push.resumo_semanal", "1" if ligado else "0")
+    flash("Resumo semanal ligado." if ligado else "Resumo semanal desligado.", "ok")
+    return redirect(url_for("central.controle") + "#avisos")
+
+
 @bp.post("/coletar/<nome>")
 def coletar_uma(nome: str):
     if nome not in agenda.INTERVALOS:

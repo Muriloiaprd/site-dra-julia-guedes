@@ -139,6 +139,19 @@ MIGRACOES: list[str] = [
     );
     CREATE INDEX alertas_abertos ON alertas (projeto_id, chave) WHERE fechado_em IS NULL;
     """,
+    # 7: aparelhos inscritos no push (Fase 7)
+    """
+    CREATE TABLE push_inscricoes (
+        id INTEGER PRIMARY KEY,
+        endpoint TEXT NOT NULL UNIQUE,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        aparelho TEXT NOT NULL DEFAULT '',
+        criado_em TEXT NOT NULL,
+        ultimo_ok TEXT,
+        falhas INTEGER NOT NULL DEFAULT 0
+    );
+    """,
 ]
 
 

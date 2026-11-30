@@ -131,6 +131,17 @@ class Agenda(threading.Thread):
                 for nome in sorted(vencidas(con), key=["varredura", "git", "neon", "rotas"].index):
                     ok, detalhe = rodar(con, nome)
                     log.info("coleta %s: %s", nome, detalhe)
+                self.resumo_se_for_hora(con)
                 self.parar.wait(self.passo)
         finally:
             con.close()
+
+    @staticmethod
+    def resumo_se_for_hora(con: sqlite3.Connection) -> None:
+        from hangar import avisos
+
+        try:
+            if avisos.resumo_vencido(con):
+                log.info("resumo semanal enviado para %s aparelhos", avisos.enviar_resumo(con))
+        except Exception:  # noqa: BLE001
+            log.exception("falha no resumo semanal")

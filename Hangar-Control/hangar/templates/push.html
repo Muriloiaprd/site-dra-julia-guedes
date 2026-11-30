@@ -1,0 +1,84 @@
+<h2 class="dia" id="avisos">Avisos no iPhone</h2>
+<section class="vidro">
+  <p class="vazio-linha" id="push-estado">Verificando este aparelho…</p>
+  <div class="push-botoes">
+    <button type="button" class="botao-vidro" id="push-ativar" hidden>Ativar avisos neste aparelho</button>
+    <button type="button" class="botao-vidro" id="push-desativar" hidden>Desativar neste aparelho</button>
+    <form method="post" action="{{ url_for('central.push_teste') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="botao-vidro">Mandar teste</button>
+    </form>
+  </div>
+  <p class="sub">{{ push.aparelhos|length }} aparelho{{ 's' if push.aparelhos|length != 1 }} recebendo avisos. Cada alerta avisa uma vez quando abre, e de novo só se piorar.</p>
+  <form method="post" action="{{ url_for('central.push_resumo') }}" class="linha-resumo">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="resumo_semanal" value="{{ '0' if push.resumo_semanal else '1' }}">
+    <span>Resumo semanal no domingo às 20h · <b>{{ 'ligado' if push.resumo_semanal else 'desligado' }}</b></span>
+    <button type="submit" class="botao-vidro">{{ 'Desligar' if push.resumo_semanal else 'Ligar' }}</button>
+  </form>
+</section>
+<script>
+(function () {
+  const estado = document.getElementById("push-estado");
+  const ativar = document.getElementById("push-ativar");
+  const desativar = document.getElementById("push-desativar");
+  const csrf = "{{ csrf_token() }}";
+  const instalado = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+  function b64paraBytes(b64) {
+    const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  }
+  function postar(url, corpo) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(corpo) });
+  }
+  async function atualizar() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      estado.textContent = instalado ? "Este aparelho não aceita avisos." :
+        "No iPhone, os avisos só funcionam com o Hangar instalado: Safari → Compartilhar → Adicionar à Tela de Início, e abra por lá.";
+      return;
+    }
+    // se o service worker não registrar (alguns navegadores embutidos), não fica preso em "Verificando"
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 5000))]);
+    if (!reg) {
+      estado.textContent = "Este navegador não ativou o modo app do Hangar. No iPhone, abra pelo ícone da Tela de Início.";
+      return;
+    }
+    const atual = await reg.pushManager.getSubscription();
+    if (Notification.permission === "denied") {
+      estado.textContent = "Os avisos estão bloqueados. Libere em Ajustes → Notificações → Hangar.";
+    } else if (atual) {
+      estado.textContent = "Este aparelho está recebendo avisos.";
+    } else {
+      estado.textContent = "Este aparelho ainda não recebe avisos.";
+    }
+    ativar.hidden = !!atual || Notification.permission === "denied";
+    desativar.hidden = !atual;
+  }
+  ativar.addEventListener("click", async () => {
+    try {
+      const permissao = await Notification.requestPermission();  // precisa vir de um toque
+      if (permissao !== "granted") { await atualizar(); return; }
+      const { chave } = await (await fetch("{{ url_for('central.push_chave') }}")).json();
+      const reg = await navigator.serviceWorker.ready;
+      const inscricao = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64paraBytes(chave) });
+      const r = await postar("{{ url_for('central.push_inscrever') }}", { inscricao: inscricao.toJSON(), aparelho: navigator.platform || "" });
+      if (!r.ok) throw new Error("o Hangar recusou a inscrição");
+      location.reload();
+    } catch (err) {
+      estado.textContent = "Não deu para ativar: " + err.message;
+    }
+  });
+  desativar.addEventListener("click", async () => {
+    const reg = await navigator.serviceWorker.ready;
+    const atual = await reg.pushManager.getSubscription();
+    if (atual) {
+      await postar("{{ url_for('central.push_cancelar') }}", { endpoint: atual.endpoint });
+      await atual.unsubscribe();
+    }
+    location.reload();
+  });
+  atualizar();
+})();
+</script>
