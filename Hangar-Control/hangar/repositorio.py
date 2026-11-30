@@ -343,7 +343,7 @@ def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool) -> dict:
               "varrido_em": quando_relativo(row["varrido_em"]) if row["varrido_em"] else None,
               "ultimo_commit_em": quando_relativo(row["ultimo_commit_em"]) if row["ultimo_commit_em"] else None,
               "dias_sem_commit": row["dias_sem_commit"], "pendentes": row["pendentes"]})
-    comp = con.execute("SELECT nome, versao, origem FROM composicao WHERE projeto_id = ? ORDER BY origem, nome COLLATE NOCASE",
+    comp = con.execute("SELECT nome, versao, origem FROM composicao WHERE projeto_id = ? ORDER BY origem, id",
                        (pid,)).fetchall()
     d["composicao"] = [f"{c['nome']} {c['versao']}".strip() for c in comp]
     if completo:
@@ -356,7 +356,49 @@ def _montar(con: sqlite3.Connection, row: sqlite3.Row, completo: bool) -> dict:
                              "SELECT * FROM eventos WHERE projeto_id = ? ORDER BY quando DESC, id DESC LIMIT 30", (pid,))]
         d["rotas_edicao"] = [dict(r) for r in rotas]
         d["recursos_manuais"] = [dict(r) for r in recursos if r["tipo"] == "manual"]
+        d["recursos_detalhe"] = [_recurso_detalhe(con, r) for r in recursos]
+        d["neon"] = _neon_info(con, pid)
     return d
+
+
+def sparkline(valores: list[float], largura: int = 120, altura: int = 28) -> str:
+    """Pontos de um polyline SVG para o histórico (0% embaixo, 100% em cima)."""
+    if len(valores) < 2:
+        return ""
+    passo = largura / (len(valores) - 1)
+    return " ".join(f"{i * passo:.1f},{altura - max(0.0, min(100.0, v)) / 100 * altura:.1f}"
+                    for i, v in enumerate(valores))
+
+
+def _recurso_detalhe(con: sqlite3.Connection, r: sqlite3.Row) -> dict:
+    medidas = con.execute(
+        "SELECT usado, limite, quando FROM medicoes WHERE recurso_id = ? ORDER BY quando DESC LIMIT 120", (r["id"],)
+    ).fetchall()[::-1]
+    pcts = [m["usado"] / m["limite"] * 100 for m in medidas if m["limite"]]
+    return {
+        "id": r["id"], "nome": r["nome"], "tipo": r["tipo"],
+        "medido_em": quando_relativo(r["medido_em"]) if r["medido_em"] else None,
+        "historico": sparkline(pcts),
+        "historico_desde": quando_relativo(medidas[0]["quando"]) if len(pcts) >= 2 else None,
+        "pct_min": round(min(pcts)) if pcts else None, "pct_max": round(max(pcts)) if pcts else None,
+    }
+
+
+def _neon_info(con: sqlite3.Connection, pid: int) -> dict | None:
+    from hangar.neon import renova_texto
+
+    v = con.execute("SELECT * FROM neon_vinculos WHERE projeto_id = ?", (pid,)).fetchone()
+    if v is None:
+        return None
+    branches = json.loads(v["branches"])
+    extras = [b for b in branches if not b["principal"]]
+    return {
+        "neon_id": v["neon_id"], "nome": v["nome"], "regiao": v["regiao"], "pg": v["pg"],
+        "renova": renova_texto(v["renova_em"]),
+        "coletado_em": quando_relativo(v["coletado_em"]) if v["coletado_em"] else None,
+        "erro": v["erro"], "branches": branches,
+        "extras_bytes": sum(b["tamanho"] for b in extras), "extras_qtd": len(extras),
+    }
 
 
 def listar(con: sqlite3.Connection) -> list[dict]:

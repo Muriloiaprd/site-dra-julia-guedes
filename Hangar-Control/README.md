@@ -44,5 +44,6 @@ No iPhone, abra `https://murilo.tailf0dcb1.ts.net:8443/central/` no Safari e toq
 - `hangar/varredura.py`: lê a pasta (composição, nomes do .env, portas).
 - `hangar/coletores.py`: Git da pasta e "está no ar?" das rotas.
 - `hangar/agenda.py`: roda as coletas em segundo plano (só no `servir.py`).
+- `hangar/neon.py`: uso do banco no Neon (precisa de `NEON_API_KEY` no `.env`, lida na hora, sem reiniciar).
 - `hangar/static/js/orbita.js`: motor do sistema orbital (SVG + requestAnimationFrame).
 - `hangar/static/js/planeta.js`: cena da ficha (anéis e luas).

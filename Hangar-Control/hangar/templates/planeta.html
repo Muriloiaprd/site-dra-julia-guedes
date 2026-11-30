@@ -40,17 +40,46 @@
 
   <section class="vidro">
     <h2>Anéis · recursos</h2>
+    {% if p.neon %}
+    <p class="neon-cab">
+      <span class="num">Neon · {{ p.neon.nome or p.neon.neon_id }}</span>
+      {% if p.neon.pg %}<span class="chip">PG {{ p.neon.pg }}</span>{% endif %}
+      {% if p.neon.renova %}<span class="sub">renova em {{ p.neon.renova }}</span>{% endif %}
+    </p>
+    {% if p.neon.erro %}<p class="flash erro">Última medição falhou: {{ p.neon.erro }}</p>{% endif %}
+    {% endif %}
     {% for r in p.recursos %}
+    {% set det = p.recursos_detalhe[loop.index0] %}
     {% set cor = '#E2392C' if r.pct and r.pct >= 95 else ('#D9B66A' if r.pct and r.pct >= 80 else p.cor) %}
-    <div class="medida">
-      <div class="cab"><span>{{ r.nome }}</span><span class="num">{{ r.usado|medida(r.unidade) }}{% if r.limite %} / {{ r.limite|medida(r.unidade) }}{% endif %}</span></div>
-      {% if r.pct is not none %}
-      <div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.pct|round(0) }}" aria-label="{{ r.nome }}"><i style="width:{{ [r.pct, 1.5]|max }}%;background:{{ cor }}"></i></div>
-      {% endif %}
-    </div>
+    <details class="medida">
+      <summary>
+        <div class="cab"><span>{{ r.nome }}{% if det.tipo == 'neon' %} <span class="selo">Neon</span>{% endif %}</span><span class="num">{{ r.usado|medida(r.unidade) }}{% if r.limite %} / {{ r.limite|medida(r.unidade) }}{% endif %}{% if r.pct is not none %} · {{ r.pct|round(0)|int }}%{% endif %}</span></div>
+        {% if r.pct is not none %}
+        <div class="barra" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.pct|round(0) }}" aria-label="{{ r.nome }}"><i style="width:{{ [r.pct, 1.5]|max }}%;background:{{ cor }}"></i></div>
+        {% endif %}
+      </summary>
+      <div class="historico">
+        {% if det.historico %}
+        <svg viewBox="0 0 120 28" preserveAspectRatio="none" role="img" aria-label="Histórico de {{ r.nome }}: de {{ det.pct_min }}% a {{ det.pct_max }}%">
+          <line x1="0" y1="5.6" x2="120" y2="5.6" class="linha-80"/>
+          <polyline points="{{ det.historico }}" fill="none" stroke="{{ cor }}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <p class="sub">desde {{ det.historico_desde }} · entre {{ det.pct_min }}% e {{ det.pct_max }}% · tracejado = 80%</p>
+        {% else %}
+        <p class="sub">O histórico aparece depois da segunda medição{% if det.medido_em %} (última: {{ det.medido_em }}){% endif %}.</p>
+        {% endif %}
+      </div>
+    </details>
     {% else %}
-    <p class="vazio-linha">Nenhum recurso medido ainda. O Neon entra sozinho na Fase 5; dá para cadastrar à mão em Editar ficha.</p>
+    <p class="vazio-linha">Nenhum recurso medido ainda. Ligue um projeto do Neon ou cadastre à mão em Editar ficha.</p>
     {% endfor %}
+    {% if p.neon and p.neon.branches %}
+    <h3 class="sub-h">Branches no Neon{% if p.neon.extras_qtd %} · {{ p.neon.extras_qtd }} além da principal ({{ p.neon.extras_bytes|bytes }}){% endif %}</h3>
+    {% for b in p.neon.branches %}
+    <div class="branch"><span>{{ b.nome }}{% if b.principal %} <span class="selo">principal</span>{% endif %}{% if b.estado == 'archived' %} <span class="selo selo-apagado">arquivada</span>{% endif %}</span><span class="num">{{ b.tamanho|bytes }}</span></div>
+    {% endfor %}
+    {% if p.neon.coletado_em %}<p class="sub">medido {{ p.neon.coletado_em }}</p>{% endif %}
+    {% endif %}
   </section>
 
   <section class="vidro">

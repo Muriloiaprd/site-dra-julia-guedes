@@ -138,7 +138,7 @@ def test_checar_url_com_servidor_local():
 
 
 def test_agenda_vencidas_e_rodar(con):
-    assert set(agenda.vencidas(con)) == {"rotas", "git", "varredura"}
+    assert set(agenda.vencidas(con)) == {"rotas", "git", "varredura", "neon"}
     ok, detalhe = agenda.rodar(con, "rotas")
     assert ok and detalhe == "nenhuma rota monitorada"
     assert "rotas" not in agenda.vencidas(con)
@@ -160,3 +160,9 @@ def test_registro_geral_agrupa_por_dia(con):
     dias = repo.registro_geral(con)
     assert [d["rotulo"] for d in dias] == ["Hoje", "Ontem"]
     assert dias[0]["itens"][0]["nome"] == "A"
+
+
+def test_sem_chave_do_neon_confere_de_novo_em_um_minuto(con):
+    agenda.rodar(con, "neon")  # sem chave nos testes
+    assert "neon" not in agenda.vencidas(con)
+    assert "neon" in agenda.vencidas(con, ref=datetime.now() + timedelta(seconds=61))

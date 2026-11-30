@@ -11,7 +11,7 @@ import sqlite3
 import threading
 from datetime import datetime, timedelta
 
-from hangar import coletores, db
+from hangar import coletores, db, neon
 from hangar import repositorio as repo
 
 log = logging.getLogger("hangar.agenda")
@@ -20,6 +20,7 @@ INTERVALOS = {  # segundos
     "rotas": 5 * 60,
     "git": 60 * 60,
     "varredura": 60 * 60,
+    "neon": 6 * 60 * 60,
 }
 
 
@@ -30,6 +31,8 @@ def _executar(con: sqlite3.Connection, nome: str) -> str:
         return coletores.coletar_git(con)
     if nome == "varredura":
         return f"{repo.aplicar_varredura_todos(con)} pastas varridas"
+    if nome == "neon":
+        return neon.coletar_neon(con)
     raise ValueError(nome)
 
 
@@ -49,10 +52,23 @@ def rodar(con: sqlite3.Connection, nome: str) -> tuple[bool, str]:
     return ok, detalhe
 
 
+ESPERA_SEM_CHAVE = 60  # sem chave do Neon, confere o .env a cada minuto em vez de esperar 6 h
+
+
 def vencidas(con: sqlite3.Connection, ref: datetime | None = None) -> list[str]:
     ref = ref or datetime.now()
-    ultimas = {r["nome"]: datetime.fromisoformat(r["ultima_em"]) for r in con.execute("SELECT * FROM coletas")}
-    return [n for n, seg in INTERVALOS.items() if n not in ultimas or ref - ultimas[n] >= timedelta(seconds=seg)]
+    linhas = {r["nome"]: r for r in con.execute("SELECT * FROM coletas")}
+    saida = []
+    for nome, seg in INTERVALOS.items():
+        r = linhas.get(nome)
+        if r is None:
+            saida.append(nome)
+            continue
+        if nome == "neon" and r["detalhe"].startswith("sem NEON_API_KEY"):
+            seg = ESPERA_SEM_CHAVE
+        if ref - datetime.fromisoformat(r["ultima_em"]) >= timedelta(seconds=seg):
+            saida.append(nome)
+    return saida
 
 
 def ultima_coleta(con: sqlite3.Connection) -> str | None:
@@ -72,7 +88,7 @@ class Agenda(threading.Thread):
         try:
             while not self.parar.is_set():
                 # varredura antes do git: o git usa a pasta, a varredura atualiza composição
-                for nome in sorted(vencidas(con), key=["varredura", "git", "rotas"].index):
+                for nome in sorted(vencidas(con), key=["varredura", "git", "neon", "rotas"].index):
                     ok, detalhe = rodar(con, nome)
                     log.info("coleta %s: %s", nome, detalhe)
                 self.parar.wait(self.passo)

@@ -10,7 +10,13 @@
 > - Fase 3 feita: varredura da pasta. Composição detectada (framework e banco primeiro, com versão), nomes das variáveis do .env (nunca os valores) e portas declaradas. Botão "Varrer pasta" e prévia da composição no Novo planeta.
 > - Fase 4 feita: coletas de Git (commits da semana, último commit, arquivos pendentes, commits novos no registro de voo) e de rotas (produção cai só depois de 2 falhas; serviço do PC liga/desliga na hora). Agenda em segundo plano no servir.py (rotas a cada 5 min, Git e varredura a cada 1 h), botão "Coletar agora" e tela Registro de voo geral.
 > - 2026-11-29: o Dunilo.GG foi apagado de vez a pedido do dono (pasta Site Draft Lol). Saiu do Hangar e da carga inicial, e o item 2 das melhorias (segunda API key do Neon) deixa de existir.
-> - Próximo: Fase 5 (Neon) precisa de uma API key do Neon no `.env`.
+> - Fase 5 feita (2026-11-30): Neon pela API comum (`/projects`, `/projects/{id}`, `/branches`).
+>   - Três anéis por banco: armazenamento da branch principal vs. o limite dela, transferência e computação do mês vs. o plano grátis (5 GB e 100 CU-h).
+>   - O planeta cresce com o banco. Histórico em gráfico ao tocar no anel, lista de branches (com as esquecidas), data de renovação da cota.
+>   - Liga sozinho pelo nome ou pela pasta; dá para escolher em Editar ficha. Projeto apagado no Neon desliga sozinho. Cruzar 80%/95% vai para o registro de voo.
+>   - A chave é lida do `.env` na hora: sem chave, a agenda confere de novo a cada minuto.
+>   - A Vercel saiu do plano (era só para o Dunilo).
+>   - Primeira medição real: Kactus 16% do armazenamento e 49% da computação; Finanças 3%. O projeto "Hangar Control" que apareceu no Neon ficou ligado ao planeta Hangar, vazio.
 > - Pendente: as fontes ainda vêm do Google Fonts (falta autorização para baixar).
 
 ## Contexto

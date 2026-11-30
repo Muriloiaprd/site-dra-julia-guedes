@@ -95,6 +95,28 @@ MIGRACOES: list[str] = [
         detalhe TEXT NOT NULL DEFAULT ''
     );
     """,
+    # 4: Neon e histórico de medições (Fase 5)
+    """
+    CREATE TABLE neon_vinculos (
+        projeto_id INTEGER PRIMARY KEY REFERENCES projetos(id) ON DELETE CASCADE,
+        neon_id TEXT NOT NULL,
+        nome TEXT NOT NULL DEFAULT '',
+        regiao TEXT NOT NULL DEFAULT '',
+        pg INTEGER,
+        renova_em TEXT,
+        branches TEXT NOT NULL DEFAULT '[]',
+        coletado_em TEXT,
+        erro TEXT
+    );
+    CREATE TABLE medicoes (
+        id INTEGER PRIMARY KEY,
+        recurso_id INTEGER NOT NULL REFERENCES recursos(id) ON DELETE CASCADE,
+        quando TEXT NOT NULL,
+        usado REAL NOT NULL,
+        limite REAL
+    );
+    CREATE INDEX medicoes_recurso_quando ON medicoes (recurso_id, quando);
+    """,
 ]
 
 

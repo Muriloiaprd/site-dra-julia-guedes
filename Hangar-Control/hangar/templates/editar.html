@@ -58,6 +58,24 @@
   </section>
 
   <section class="vidro">
+    <h2>Banco no Neon</h2>
+    {% if not neon_configurado %}
+    <p class="dica">Para medir o banco sozinho, cole a <span class="num">NEON_API_KEY</span> no arquivo <span class="num">Hangar-Control\.env</span>. Não precisa reiniciar.</p>
+    {% elif neon_erro %}
+    <p class="flash erro">{{ neon_erro }}</p>
+    {% else %}
+    <label for="neon_projeto">Projeto do Neon</label>
+    <select id="neon_projeto" name="neon_projeto">
+      <option value="">Nenhum (sem banco no Neon)</option>
+      {% for np in neon_projetos %}
+      <option value="{{ np.id }}" {% if p.neon and p.neon.neon_id == np.id %}selected{% endif %}>{{ np.name }} · {{ np.id }}</option>
+      {% endfor %}
+    </select>
+    <p class="dica">Armazenamento, transferência e computação viram anéis e são medidos a cada 6 horas, sem acordar o banco.</p>
+    {% endif %}
+  </section>
+
+  <section class="vidro">
     <h2>Anéis · recursos medidos à mão</h2>
     {% set linhas_rec = p.recursos_manuais + [{}] %}
     {% for r in linhas_rec %}{% set i = loop.index0 %}

@@ -8,6 +8,15 @@ import pytest  # noqa: E402
 from hangar import criar_app, db  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def sem_segredos_reais(tmp_path, monkeypatch):
+    """Os testes nunca leem o .env de verdade (nem chamam o Neon com a chave dele)."""
+    from hangar import segredos
+
+    monkeypatch.setattr(segredos, "ARQUIVO", tmp_path / "sem.env")
+    monkeypatch.delenv("NEON_API_KEY", raising=False)
+
+
 @pytest.fixture()
 def app(tmp_path):
     return criar_app({

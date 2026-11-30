@@ -17,7 +17,7 @@ from flask import (
     url_for,
 )
 
-from hangar import agenda, conexao
+from hangar import agenda, conexao, neon
 from hangar import repositorio as repo
 from hangar.orbita import placar
 
@@ -133,6 +133,16 @@ def editar(slug: str):
             chave_rec = lambda rs: [(r["nome"], r["usado"], r["limite"], r["unidade"]) for r in rs]  # noqa: E731
             if chave_rec(antes[2]) != chave_rec(depois["recursos_manuais"]):
                 extras.append("recursos")
+            neon_novo = request.form.get("neon_projeto", "")
+            neon_antes = (p["neon"] or {}).get("neon_id", "")
+            if "neon_projeto" in request.form and neon_novo != neon_antes:
+                neon.vincular(con, p["id"], neon_novo or None)
+                extras.append("banco no Neon")
+                if neon_novo:
+                    try:
+                        neon.aplicar_neon(con, p["id"], neon.ler_neon(neon.ClienteNeon(), neon_novo))
+                    except neon.ErroNeon as e:
+                        flash(f"Ligado ao Neon, mas a primeira medição falhou: {e}", "erro")
             campos = {k: request.form.get(k, "") for k in repo.CAMPOS_EDITAVEIS}
             repo.atualizar_projeto(con, slug, campos, extras)
             flash("Ficha salva.", "ok")
@@ -140,9 +150,17 @@ def editar(slug: str):
         except repo.ErroCadastro as e:
             flash(str(e), "erro")
             p = repo.obter(con, slug)
+    cliente = neon.ClienteNeon()
+    neon_projetos, neon_erro = [], None
+    if cliente.configurado:
+        try:
+            neon_projetos = sorted(cliente.listar_projetos(), key=lambda x: x.get("name", "").lower())
+        except neon.ErroNeon as e:
+            neon_erro = str(e)
     return render_template(
         "editar.html", p=p, cores=repo.CORES, status=repo.STATUS, tipos=repo.TIPOS_ROTA,
-        unidades=["GB", "MB", "h", "%", "un"],
+        unidades=["GB", "MB", "h", "%", "un"], neon_configurado=cliente.configurado,
+        neon_projetos=neon_projetos, neon_erro=neon_erro,
     )
 
 
@@ -215,7 +233,7 @@ def missao_remover(slug: str, missao_id: int):
 def coletar():
     """Botão "Coletar agora": rotas e Git na hora (a agenda faz sozinha no servidor diário)."""
     con = conexao()
-    resultados = [agenda.rodar(con, n) for n in ("rotas", "git")]
+    resultados = [agenda.rodar(con, n) for n in ("rotas", "git", "neon")]
     erro = next((d for ok, d in resultados if not ok), None)
     if erro:
         flash(f"Coleta com problema: {erro}", "erro")

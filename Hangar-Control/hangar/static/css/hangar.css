@@ -154,6 +154,18 @@ a { color: inherit; }
 .chip { font: 400 12px var(--f-num); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--vidro-borda); }
 
 .medida + .medida { margin-top: 12px; }
+details.medida summary { list-style: none; cursor: pointer; }
+details.medida summary::-webkit-details-marker { display: none; }
+.historico { padding: 10px 0 2px; }
+.historico svg { display: block; width: 100%; height: 44px; overflow: visible; }
+.historico .linha-80 { stroke: rgba(217, 182, 106, 0.5); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.historico .sub { margin-top: 4px; }
+.neon-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; font-size: 13px; }
+.neon-cab .sub { margin: 0; }
+.selo { font: 500 10px var(--f-num); padding: 1px 6px; border-radius: 6px; background: rgba(0, 229, 153, 0.14); color: #6ff0c4; vertical-align: 1px; }
+.selo-apagado { background: rgba(255, 255, 255, 0.08); color: var(--tinta-2); }
+.branch { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; }
+.branch + .branch { border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .medida .cab { display: flex; justify-content: space-between; font-size: 13px; }
 .barra { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); margin-top: 6px; overflow: hidden; }
 .barra i { display: block; height: 100%; border-radius: 6px; }
