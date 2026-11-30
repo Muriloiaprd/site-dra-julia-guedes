@@ -12,7 +12,11 @@
   {# ── estado: o que vai acontecer ── #}
   {% if pend %}
   <section class="vidro en-estado en-urgente">
-    <p class="en-estado-txt">O PC vai <b>{{ acoes[pend.acao].verbo }}</b> em <b><span data-contagem="{{ pend.segundos }}">{{ pend.segundos }}</span> s</b>.</p>
+    <div class="en-anel">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="fundo" cx="60" cy="60" r="52"/><circle class="frente" cx="60" cy="60" r="52" data-anel data-total="{{ acoes[pend.acao].espera }}" data-restante="{{ pend.segundos }}"/></svg>
+      <span class="en-anel-num"><b data-contagem="{{ pend.segundos }}">{{ pend.segundos }}</b><small>s</small></span>
+    </div>
+    <p class="en-estado-txt">O PC vai <b>{{ acoes[pend.acao].verbo }}</b>.</p>
     <form method="post" action="{{ url_for('central.energia_cancelar') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="botao-principal en-cancelar" type="submit">Cancelar</button>
@@ -127,7 +131,8 @@
     <form method="post" action="{{ url_for('central.energia_agora') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="acao" data-en-campo>
-      <button type="submit" class="botao-principal en-agora" id="en-agora">Agora</button>
+      <button type="submit" class="botao-principal en-agora" id="en-agora" data-segurar><span class="en-agora-fill" aria-hidden="true"></span><span class="en-agora-txt">Agora</span></button>
+      <p class="en-dica" id="en-dica" aria-live="polite">Segure o botão por 1,5 s para confirmar.</p>
     </form>
 
     <h4>Daqui a</h4>

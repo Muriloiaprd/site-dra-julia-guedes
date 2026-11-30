@@ -4,6 +4,7 @@
 >
 > **Andamento:**
 > - Fase 1 feita: números que contam, ilha, check e estado vazio. A folha que segue o dedo (item 4) também entrou aqui, no mesmo efeitos.js.
+> - Fase 2 feita: segure para desligar (testado com o envio interceptado: toque rápido bloqueado, 1,5 s envia) e anel da contagem.
 
 ## Contexto
 Você pediu para eu abrir os sites de um post de design com IA e aplicar o que servisse no Hangar.

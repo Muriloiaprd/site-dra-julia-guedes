@@ -608,6 +608,26 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 }
 @media (min-width: 1024px) { .ilhas { left: calc(50% + 124px); } }
 
+
+/* segure para desligar */
+.en-agora { position: relative; overflow: hidden; --p: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.en-agora-fill { position: absolute; inset: 0; background: rgba(255, 255, 255, 0.32); transform-origin: left center; transform: scaleX(var(--p)); }
+.en-agora.segurando { transform: scale(0.98); }
+.en-agora.confirmado .en-agora-fill { background: rgba(255, 255, 255, 0.5); }
+.en-agora-txt { position: relative; }
+.en-dica { margin: 8px 0 0; font-size: 12.5px; color: var(--tinta-2); text-align: center; }
+
+/* anel da contagem regressiva */
+.en-anel { position: relative; width: 132px; height: 132px; margin: 4px auto 10px; }
+.en-anel svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.en-anel circle { fill: none; stroke-width: 8; }
+.en-anel .fundo { stroke: rgba(255, 255, 255, 0.1); }
+.en-anel .frente { stroke: #ff8f80; stroke-linecap: round; transition: stroke-dashoffset 1s linear; filter: drop-shadow(0 0 8px rgba(226, 57, 44, 0.6)); }
+.en-anel-num { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.en-anel-num b { font: 700 40px/1 var(--f-texto); font-variant-numeric: tabular-nums; }
+.en-anel-num small { font-size: 13px; color: var(--tinta-2); }
+@media (prefers-reduced-motion: reduce) { .en-anel .frente { transition: none; } }
+
 /* ══ Layout de PC (a partir de 1024 px). No celular nada daqui vale. ══ */
 @media (min-width: 1024px) {
   body { padding-left: 248px; }
