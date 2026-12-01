@@ -10,6 +10,7 @@ import { drawInFormat, feedLayouts, formatSize, type StoryFormat } from "@/lib/s
 import { availableLayouts, DATA_LAYOUTS } from "@/lib/story/layouts";
 import { resolveStoryMetrics } from "@/lib/story/metrics";
 import type { StoryPhoto } from "@/lib/story/types";
+import { canEncodeStory, encodeStoryVideo } from "@/lib/story/videoEncode";
 
 import { ModelGrid, ModelRail, type ModelGroup } from "./ModelGallery";
 import { useStoryThumbs, type ThumbData } from "./useStoryThumbs";
@@ -230,7 +231,11 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
 
   useEffect(() => () => { if (video) URL.revokeObjectURL(video.url); }, [video]);
 
-  /** Grava o modelo escolhido se desenhando direto do canvas do preview (30 fps), em MP4 quando o navegador deixa. */
+  /**
+   * Gera o vídeo do modelo escolhido no canvas da prévia. De preferência quadro a
+   * quadro (WebCodecs, 30 fps cravados, qualidade alta: lib/story/videoEncode.ts);
+   * sem isso, grava em tempo real com o MediaRecorder (MP4 quando o navegador deixa).
+   */
   async function handleRecord() {
     const vl = videoLayout;
     const canvas = canvasRef.current;
@@ -243,8 +248,6 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
     pngSeq.current++;
     pngRef.current = null;
     try {
-      const mime = typeof MediaRecorder !== "undefined" ? VIDEO_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) : undefined;
-      if (!mime || typeof canvas.captureStream !== "function") throw new Error("Este navegador não grava o vídeo do Story; use a imagem");
       const [art] = await Promise.all([loadArt(vl.art), loadStoryFonts(), vl.prepare?.({ activity, routePoints, splits })]);
       const ctx = canvas.getContext("2d")!;
       // modelo com roteiro proprio: tempo linear na duracao escolhida; senao, desenha (com ease) e segura
@@ -259,8 +262,23 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
         });
       };
       frame(0);
+
+      if (await canEncodeStory(canvas.width, canvas.height)) {
+        try {
+          const blob = await encodeStoryVideo(canvas, totalMs, frame, (f) => setRecording(f));
+          setVideo({ blob, url: URL.createObjectURL(blob), ext: "mp4", layoutId: vl.id, seconds: totalMs / 1000 });
+          return;
+        } catch (e) {
+          // codificador recusou no meio (memória, config): tenta o jeito antigo
+          console.warn("WebCodecs falhou, gravando com MediaRecorder", e);
+        }
+      }
+
+      const mime = typeof MediaRecorder !== "undefined" ? VIDEO_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) : undefined;
+      if (!mime || typeof canvas.captureStream !== "function") throw new Error("Este navegador não grava o vídeo do Story; use a imagem");
+      frame(0);
       const stream = canvas.captureStream(30);
-      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 10_000_000 });
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16_000_000 });
       const chunks: Blob[] = [];
       rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       const stopped = new Promise<void>((resolve) => { rec.onstop = () => resolve(); });

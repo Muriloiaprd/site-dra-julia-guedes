@@ -54,7 +54,9 @@ flowchart TD
   DUR -->|Rota no mapa| SEG("15 s · 20 s · 25 s"):::acao
   SEG --> REC
   DUR -->|os outros| REC("🎬 Gravar vídeo"):::acao
-  REC --> MR{"MediaRecorder grava<br/>MP4 ou WebM?"}:::decisao
+  REC --> WC{"Gera quadro a quadro<br/>(WebCodecs H.264)?"}:::decisao
+  WC -->|sim| GRAV
+  WC -->|não ou falhou| MR{"MediaRecorder grava<br/>MP4 ou WebM?"}:::decisao
   MR -->|não| VE["Este navegador não grava o vídeo do Story; use a imagem"]:::erro
   MR -->|sim| GRAV(["Gravando… N%<br/>5,5 s desenhando + 2 s parado<br/>(Rota no mapa: a duração escolhida)"]):::estado
   GRAV --> VID["Vídeo pronto<br/>Compartilhar vídeo · Salvar"]:::ok
@@ -99,7 +101,7 @@ flowchart LR
     { tipo: "botão", nome: "Copiar", acao: "Copia a imagem para a área de transferência.", msg: "Copiado! · Copiar não é suportado neste navegador", onde: "apps/web/components/share/StoryGenerator.tsx:398", no: "CP,CL,OKC,CE" },
     { tipo: "aviso", nome: "Dica no celular", msg: "Para a galeria: Compartilhar → Salvar imagem/vídeo. \"Salvar\" guarda no app Arquivos.", onde: "apps/web/components/share/StoryGenerator.tsx:592" },
     { tipo: "campo", nome: "Duração do vídeo (15 s · 20 s · 25 s)", acao: "Aparece ao lado do Gravar vídeo só nos modelos que deixam escolher (hoje o Rota no mapa; padrão 20 s). Só o trecho com a câmera seguindo estica; o afastamento e o final com a logo têm tempo fixo.", onde: "apps/web/components/share/StoryGenerator.tsx:587", no: "DUR,SEG" },
-    { tipo: "botão", nome: "🎬 Gravar vídeo", acao: "Só nos modelos que se animam. Grava o canvas a 30 fps, MP4 se o navegador deixar, senão WebM. Os modelos comuns desenham em 5,5 s e seguram 2 s; o Rota no mapa segue o próprio roteiro na duração escolhida.", msg: "Gravando… N%", onde: "apps/web/components/share/StoryGenerator.tsx:234", no: "REC,MR,GRAV" },
+    { tipo: "botão", nome: "🎬 Gravar vídeo", acao: "Só nos modelos que se animam. De preferência gera o vídeo quadro a quadro (WebCodecs + MP4 pela biblioteca mediabunny): 30 fps cravados, codificador em modo qualidade, 16 Mbps, sem pular quadro (iPhone com iOS 17+, Chrome, Edge). Sem isso, ou se o codificador falhar, grava o canvas em tempo real com o MediaRecorder a 16 Mbps, MP4 se o navegador deixar, senão WebM. Os modelos comuns desenham em 5,5 s e seguram 2 s; o Rota no mapa segue o próprio roteiro na duração escolhida.", msg: "Gravando… N%", onde: "apps/web/components/share/StoryGenerator.tsx:239", no: "REC,WC,MR,GRAV" },
     { tipo: "erro", nome: "Vídeo não suportado ou vazio", msg: "Este navegador não grava o vídeo do Story; use a imagem · O vídeo saiu vazio; tente de novo ou use a imagem", onde: "apps/web/components/share/StoryGenerator.tsx:227", no: "VE" },
     { tipo: "sucesso", nome: "Vídeo pronto", acao: "Prévia em loop com duração (7,5 s, ou a escolhida no Rota no mapa), formato e tamanho; Compartilhar vídeo e Salvar.", onde: "apps/web/components/share/StoryGenerator.tsx:616", no: "VID" },
     { tipo: "erro", nome: "Aparelho bloqueou", acao: "O nome do erro aparece na tela porque o iPhone não tem console.", msg: "O aparelho bloqueou a ação; toque de novo. (NotAllowedError)", onde: "apps/web/components/share/StoryGenerator.tsx:27" },

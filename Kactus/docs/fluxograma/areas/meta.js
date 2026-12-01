@@ -3,7 +3,7 @@
 // a cada mudança funcional (regra em Kactus/CLAUDE.md).
 KACTUS_MAPA.meta = {
   atualizado: "01/12/2026",
-  commit: "Rota no mapa: duração do vídeo e final com a logo",
+  commit: "Vídeo do Story gerado quadro a quadro (qualidade alta)",
 
   existe: [
     { existe: false, nome: "Cadastro pela tela", detalhe: "Só por script (seed_user) ou pela rota /auth/register com ALLOW_REGISTRATION=true.", onde: "apps/api/kactus_api/routers/auth.py:40" },
@@ -35,6 +35,7 @@ KACTUS_MAPA.meta = {
   ],
 
   historico: [
+    { data: "01/12/2026", commit: "story-video-webcodecs", mudanca: "O vídeo dos Stories saía com qualidade baixa no iPhone: o MediaRecorder grava ao vivo, em modo tempo real, e baixa a qualidade (e pula quadros) com o mapa se mexendo. Agora o vídeo é gerado quadro a quadro com WebCodecs (mediabunny): 30 fps exatos, modo qualidade, 16 Mbps; o MediaRecorder (também a 16 Mbps) fica de reserva para navegador sem WebCodecs." },
     { data: "01/12/2026", commit: "story-rota-mapa-final", mudanca: "O vídeo do Rota no mapa ganhou a escolha de duração (15, 20 ou 25 s, padrão 20; só o trecho com a câmera seguindo estica) e um final com a marca: cometa de luz percorrendo a rota, onda verde saindo da chegada que abre a tela do Kactus, símbolo crescendo com brilho, nome KACTUS abrindo, traçado do treino atrás e o resumo do treino. Modelos podem declarar video (opções de duração) e recebem data.video com o tempo do quadro." },
     { data: "01/12/2026", commit: "story-rota-mapa", mudanca: "Novo modelo de Story Rota no mapa 🎬: o treino sobre o mapa real do OpenStreetMap escurecido, colorido pelo ritmo. No vídeo a câmera segue o ponto por onde o atleta passou e no fim se afasta até a rota inteira. Modelos podem ter um prepare (carregar algo antes de desenhar): o gerador mostra Carregando o mapa…, redesenha quando chega e espera antes de gravar." },
     { data: "01/12/2026", commit: "story-previa-mapa-401", mudanca: "A prévia do Compartilhar (e do Story do mês) saía achatada no iPhone: o painel é uma coluna com rolagem e a prévia encolhia para caber; agora fica na proporção do arquivo (9:16 ou 4:5) e o painel rola. Os mapas no iPhone mostravam a imagem '401 Error' com QR code da Stadia (sem chave ela só atende localhost e a imagem de erro não dispara o fallback): fora do localhost sem chave vai direto no OpenStreetMap escurecido, e com Stadia um teste por fetch troca para o OSM se ela recusar." },
