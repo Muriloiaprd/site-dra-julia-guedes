@@ -3,7 +3,7 @@ import { activeSeconds, distanceParts, formatDuration, formatPaceShort, isBikeSp
 import { STORY_H, STORY_W } from "../engine";
 import { loadArt } from "../art";
 import { dayLabel, DISPLAY, drawBackdrop, drawBrand, percentile, rgba, SANS, smooth, speedSeries, startDate, txt, WORDMARK } from "../draw";
-import { drawMosaic, loadMosaic, MAP_ATTRIBUTION, metersPerWorld, pickZoom, worldXY, type MapMosaic, type WorldBounds } from "../mapBase";
+import { drawMosaic, drawTiles, loadMosaic, loadTiles, MAP_ATTRIBUTION, metersPerWorld, pickZoom, TILE_MAX_ZOOM, TILE_PX, tilesIn, worldXY, type MapMosaic, type TileSet, type WorldBounds } from "../mapBase";
 import type { StoryLayout, StoryLayoutData } from "../types";
 import { FAST, ramp, SLOW } from "./rotaRitmo";
 
@@ -62,7 +62,12 @@ interface Track {
   sFollow: number;
 }
 
-interface RouteMap { overview: MapMosaic | null; detail: MapMosaic | null }
+interface RouteMap { overview: MapMosaic | null; detail: TileSet | null }
+
+// câmera perto: no máximo esse tanto de tiles (cada um vira um canvas de 256 KB; o iPhone tem limite de memória de canvas)
+const DETAIL_MAX_TILES = 240;
+// ampliação máxima do tile na câmera perto antes de afastar a câmera (acima disso o mapa borra)
+const DETAIL_MAX_UPSCALE = 1.5;
 
 const trackCache = new WeakMap<ActivityDetail, Track | null>();
 const mapCache = new WeakMap<ActivityDetail, RouteMap>();
@@ -137,9 +142,11 @@ function track(a: ActivityDetail): Track | null {
 }
 
 /**
- * Baixa os dois mosaicos: o "geral" cobre o quadro final (rota inteira) e o
- * "detalhe", em zoom maior, cobre o percurso com folga para a câmera perto.
- * Se o detalhe ficaria grande demais, a câmera perto aproxima menos.
+ * Baixa o mapa: o mosaico "geral" cobre o quadro final (rota inteira) e, para a
+ * câmera perto, tiles soltos no zoom em que o tile fica quase em tamanho natural,
+ * só os que a câmera vai mostrar ao longo do percurso (simulando a câmera).
+ * Rota muito longa passa do limite de tiles: aí desce um zoom e, se o tile
+ * ficaria ampliado demais, a câmera perto se afasta um pouco.
  */
 async function buildMap(a: ActivityDetail): Promise<void> {
   const t = track(a);
@@ -147,26 +154,48 @@ async function buildMap(a: ActivityDetail): Promise<void> {
   const overviewBounds = viewBounds(t.center[0], t.center[1], t.sFinal, 1.2);
   const overviewZoom = pickZoom(overviewBounds, t.sFinal, 70, 1, 1.5);
 
-  let s = t.sFollow;
-  let detailBounds: WorldBounds = t.bounds;
-  let detailZoom = overviewZoom;
-  for (let pass = 0; pass < 3; pass++) {
-    const m = viewBounds(0, 0, s);
-    detailBounds = { x0: t.bounds.x0 + m.x0, x1: t.bounds.x1 + m.x1, y0: t.bounds.y0 + m.y0, y1: t.bounds.y1 + m.y1 };
-    detailZoom = pickZoom(detailBounds, s, 120, overviewZoom, 2);
-    // não ampliar o tile mais de 2,2×: fica borrado; melhor aproximar menos
-    const sharp = 256 * 2 ** detailZoom * 2.2;
-    const next = Math.max(t.sFinal * 1.6, Math.min(s, sharp));
-    if (next === s) break;
-    s = next;
+  // zoom em que o tile fica entre 0,7× e 1,4× do tamanho natural na câmera perto
+  let z = Math.min(TILE_MAX_ZOOM, Math.round(Math.log2(t.sFollow / TILE_PX)));
+  let keys = new Set<string>();
+  for (; z > overviewZoom; z--) {
+    const upscale = t.sFollow / (TILE_PX * 2 ** z);
+    if (upscale > DETAIL_MAX_UPSCALE) t.sFollow = TILE_PX * 2 ** z * DETAIL_MAX_UPSCALE;
+    keys = detailTiles(t, z);
+    if (keys.size <= DETAIL_MAX_TILES) break;
   }
-  t.sFollow = s;
+  // sem detalhe (rota pequena: o geral já está no zoom máximo), a câmera perto não amplia o geral demais
+  if (z <= overviewZoom) {
+    t.sFollow = Math.max(t.sFinal * 1.6, Math.min(t.sFollow, TILE_PX * 2 ** overviewZoom * DETAIL_MAX_UPSCALE));
+  }
 
   const [overview, detail] = await Promise.all([
     loadMosaic(overviewBounds, overviewZoom),
-    detailZoom > overviewZoom ? loadMosaic(detailBounds, detailZoom) : Promise.resolve(null),
+    z > overviewZoom ? loadTiles(z, keys) : Promise.resolve(null),
   ]);
   mapCache.set(a, { overview, detail });
+}
+
+/** Tiles do zoom `z` que aparecem em algum quadro enquanto o detalhe está visível. */
+function detailTiles(t: Track, z: number): Set<string> {
+  const keys = new Set<string>();
+  const add = (cam: { cx: number; cy: number; scale: number }) => tilesIn(viewBounds(cam.cx, cam.cy, cam.scale, 1.04), z, keys);
+  // seguindo: um quadro a cada ~1/6 de tela andada
+  const total = t.cum[t.cum.length - 1];
+  const steps = Math.min(2000, Math.max(60, Math.ceil((total * t.sFollow) / (STORY_W / 6))));
+  for (let i = 0; i <= steps; i++) add(camera(t, i / steps, 0));
+  // afastando, até o detalhe sumir
+  for (let i = 1; i <= 60; i++) {
+    const cam = camera(t, 1, i / 60);
+    if (detailAlpha(t, cam.scale) <= 0) break;
+    add(cam);
+  }
+  return keys;
+}
+
+/** Opacidade do detalhe: inteiro com a câmera perto, some no começo do afastamento (o geral assume). */
+function detailAlpha(t: Track, scale: number): number {
+  const k = Math.log(scale / t.sFinal) / Math.log(t.sFollow / t.sFinal); // 1 perto, 0 no quadro final
+  return clamp((k - 0.45) / 0.35, 0, 1);
 }
 
 const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
@@ -234,12 +263,12 @@ function drawMap(ctx: CanvasRenderingContext2D, map: RouteMap | undefined, cam: 
   const c = { ...cam, ax: AX, ay: AY };
   drawMosaic(ctx, map.overview, c);
   if (map.detail) {
-    // o detalhe (mais nítido) aparece conforme a câmera chega perto; no quadro final some, sem emenda
-    const alpha = clamp((cam.scale / t.sFinal - 1) / 0.8, 0, 1);
+    // o detalhe (mais nítido) cobre a câmera perto; some no começo do afastamento, sem emenda
+    const alpha = detailAlpha(t, cam.scale);
     if (alpha > 0) {
       ctx.save();
       ctx.globalAlpha = alpha;
-      drawMosaic(ctx, map.detail, c);
+      drawTiles(ctx, map.detail, c, { w: STORY_W, h: STORY_H });
       ctx.restore();
     }
   }

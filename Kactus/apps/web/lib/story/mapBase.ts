@@ -15,7 +15,10 @@
 const TILE = 256;
 const TILE_URL = (z: number, x: number, y: number) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 export const MAP_ATTRIBUTION = "© OpenStreetMap";
-const MAX_ZOOM = 18;
+// o OSM serve até o zoom 19 (útil na câmera perto em percurso compacto, como pista)
+const MAX_ZOOM = 19;
+export const TILE_PX = TILE;
+export const TILE_MAX_ZOOM = MAX_ZOOM;
 // o Safari do iPhone recusa canvas acima de ~16,7 Mpx; folga para os outros canvas do gerador
 const MAX_SIDE = 4096;
 const MAX_AREA = 12_000_000;
@@ -168,6 +171,74 @@ export async function loadMosaic(bounds: WorldBounds, z: number, brightness = 0.
   if (ok < count / 2) return null;
   darken(canvas, brightness);
   return { canvas, bounds };
+}
+
+/**
+ * Tiles soltos de um zoom, já escurecidos, só os que a câmera vai mostrar. Serve
+ * para a câmera perto: um mosaico único cobrindo a rota inteira estoura o limite
+ * de canvas do iPhone em rota longa e obrigava a baixar o zoom (mapa borrado).
+ */
+export interface TileSet { z: number; tiles: Map<string, HTMLCanvasElement> }
+
+const tileKey = (x: number, y: number) => `${x},${y}`;
+
+/** Tiles do zoom `z` que cobrem a área `b` (para juntar num Set antes de baixar). */
+export function tilesIn(b: WorldBounds, z: number, into: Set<string>): void {
+  const { tx0, ty0, tx1, ty1 } = tileRange(b, z);
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) into.add(tileKey(x, y));
+}
+
+/** Baixa e escurece os tiles pedidos. null se metade ou mais falhar. */
+export async function loadTiles(z: number, keys: Set<string>, brightness = 0.8): Promise<TileSet | null> {
+  const tiles = new Map<string, HTMLCanvasElement>();
+  await Promise.all(
+    [...keys].map(async (k) => {
+      const [x, y] = k.split(",").map(Number);
+      const img = await loadTile(z, x, y);
+      if (!img) return;
+      const c = document.createElement("canvas");
+      c.width = TILE;
+      c.height = TILE;
+      const g = c.getContext("2d");
+      if (!g) return;
+      g.drawImage(img, 0, 0, TILE, TILE);
+      darken(c, brightness);
+      tiles.set(k, c);
+    })
+  );
+  if (tiles.size < keys.size / 2) return null;
+  return { z, tiles };
+}
+
+/**
+ * Desenha os tiles visíveis na câmera dada (mesma convenção do drawMosaic). As
+ * bordas de cada tile caem em pixel inteiro, para não aparecer fresta entre eles.
+ */
+export function drawTiles(
+  ctx: CanvasRenderingContext2D,
+  set: TileSet,
+  cam: { cx: number; cy: number; scale: number; ax: number; ay: number },
+  view: { w: number; h: number }
+): void {
+  const n = 2 ** set.z;
+  const wx = (px: number) => cam.cx + (px - cam.ax) / cam.scale;
+  const wy = (py: number) => cam.cy + (py - cam.ay) / cam.scale;
+  const tx0 = Math.floor(wx(0) * n), tx1 = Math.floor(wx(view.w) * n);
+  const ty0 = Math.floor(wy(0) * n), ty1 = Math.floor(wy(view.h) * n);
+  const sx = (tx: number) => Math.round(cam.ax + (tx / n - cam.cx) * cam.scale);
+  const sy = (ty: number) => Math.round(cam.ay + (ty / n - cam.cy) * cam.scale);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
+      const c = set.tiles.get(tileKey(tx, ty));
+      if (!c) continue;
+      const x = sx(tx), y = sy(ty);
+      ctx.drawImage(c, x, y, sx(tx + 1) - x, sy(ty + 1) - y);
+    }
+  }
+  ctx.restore();
 }
 
 /**
