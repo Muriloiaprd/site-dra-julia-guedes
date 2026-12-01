@@ -52,5 +52,7 @@ export interface StoryLayout {
   animated?: boolean;
   /** false: o conteúdo ocupa o Story de cima a baixo e ficaria pequeno no Feed 4:5 (lib/story/feed.ts). */
   feed?: boolean;
+  /** Carrega o que o desenho precisa e não vem pronto (ex.: tiles do mapa). O gerador redesenha quando termina e espera antes de gravar o vídeo. */
+  prepare?(input: StoryAvailability): Promise<void>;
   draw(ctx: CanvasRenderingContext2D, data: StoryLayoutData): void;
 }

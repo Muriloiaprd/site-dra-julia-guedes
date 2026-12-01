@@ -19,6 +19,7 @@ import { rotaFaixa } from "./rotaFaixa";
 import { rotaGrande } from "./rotaGrande";
 import { rotaIcones } from "./rotaIcones";
 import { rotaLimpa } from "./rotaLimpa";
+import { rotaMapa } from "./rotaMapa";
 import { rotaMinimal } from "./rotaMinimal";
 import { rotaRitmo } from "./rotaRitmo";
 import { rotulosCentro } from "./rotulosCentro";
@@ -54,7 +55,7 @@ export const STORY_LAYOUTS: StoryLayout[] = [
  * Vêm primeiro no carrossel. Ficam fora de STORY_LAYOUTS porque não têm arte do Canva
  * para comparar no /story-calibrate.
  */
-export const DATA_LAYOUTS: StoryLayout[] = [batimento, parciais, montanha, rotaRitmo, recibo, bilhete, capaRevista];
+export const DATA_LAYOUTS: StoryLayout[] = [batimento, parciais, montanha, rotaRitmo, rotaMapa, recibo, bilhete, capaRevista];
 
 export function availableLayouts(input: StoryAvailability): StoryLayout[] {
   const hasRoute = input.routePoints.length >= 2;

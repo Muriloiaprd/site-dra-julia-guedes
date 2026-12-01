@@ -81,6 +81,8 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
   const [recording, setRecording] = useState<number | null>(null);
   const [video, setVideo] = useState<{ blob: Blob; url: string; ext: string; layoutId: string } | null>(null);
   const [redrawTick, setRedrawTick] = useState(0);
+  // modelo que baixa algo antes de desenhar (o mapa do "Rota no mapa")
+  const [preparing, setPreparing] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   // PNG pronto antes do toque: o Safari do iPhone so abre o compartilhar se ele
   // for chamado direto no toque, sem esperar nada antes (senao NotAllowedError)
@@ -174,6 +176,19 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
     return () => { cancelled = true; };
   }, [layout, layouts]);
 
+  // modelos com mapa: baixa os tiles e redesenha quando chegam (até lá, desenha sem o mapa)
+  useEffect(() => {
+    if (!layout.prepare) return;
+    let cancelled = false;
+    setPreparing(layout.id);
+    layout.prepare({ activity, routePoints, splits }).finally(() => {
+      if (cancelled) return;
+      setPreparing(null);
+      setRedrawTick((n) => n + 1);
+    });
+    return () => { cancelled = true; setPreparing(null); };
+  }, [layout, activity, routePoints, splits]);
+
   // só desenha quando a arte carregada é a do layout ativo — evita usar a arte
   // do layout anterior (stale) na primeira renderização após trocar de layout
   const artForLayout = art?.layoutId === layout.id ? art.image : null;
@@ -225,7 +240,7 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
     try {
       const mime = typeof MediaRecorder !== "undefined" ? VIDEO_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) : undefined;
       if (!mime || typeof canvas.captureStream !== "function") throw new Error("Este navegador não grava o vídeo do Story; use a imagem");
-      const [art] = await Promise.all([loadArt(vl.art), loadStoryFonts()]);
+      const [art] = await Promise.all([loadArt(vl.art), loadStoryFonts(), vl.prepare?.({ activity, routePoints, splits })]);
       const ctx = canvas.getContext("2d")!;
       const frame = (progress: number) => {
         // video nao tem canal alfa: sempre com fundo (foto ou o preto da marca)
@@ -466,6 +481,11 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
           <canvas ref={canvasRef} width={size.w} height={size.h} className="h-full w-full" />
           {!artForLayout && (
             <div className="od-skeleton absolute inset-0" aria-hidden />
+          )}
+          {preparing === layout.id && (
+            <span className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full px-3 py-1 text-[0.7rem] font-semibold text-white" style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(6px)" }} role="status">
+              Carregando o mapa…
+            </span>
           )}
           {layouts.length > 1 && busy !== "video" && (
             <>

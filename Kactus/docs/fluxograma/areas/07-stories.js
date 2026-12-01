@@ -4,7 +4,7 @@ KACTUS_MAPA.areas.push({
   n: 7,
   titulo: "Compartilhar (Stories)",
   resumo:
-    "O botão Compartilhar do treino abre um gerador de Story no próprio navegador, sem servidor. São 26 modelos: 7 desenhados com os dados do treino e 19 artes da marca Kactus. Cada modelo só aparece se o treino tiver o que ele precisa (rota, FC, splits, subida). Três modelos viram vídeo. Dá para trocar para o Feed 4:5 (15 modelos que cabem), pôr foto de fundo, deixar o fundo transparente e salvar, copiar ou compartilhar.",
+    "O botão Compartilhar do treino abre um gerador de Story no próprio navegador, sem servidor. São 27 modelos: 8 desenhados com os dados do treino e 19 artes da marca Kactus. Cada modelo só aparece se o treino tiver o que ele precisa (rota, FC, splits, subida). Quatro modelos viram vídeo; o Rota no mapa usa o mapa real (OpenStreetMap) com a câmera seguindo o percurso. Dá para trocar para o Feed 4:5 (15 modelos que cabem), pôr foto de fundo, deixar o fundo transparente e salvar, copiar ou compartilhar.",
   rotas: ["/activities/[id] → Compartilhar"],
   arquivos: [
     "apps/web/components/share/StoryGenerator.tsx",
@@ -14,6 +14,7 @@ KACTUS_MAPA.areas.push({
     "apps/web/lib/story/layouts/*.ts",
     "apps/web/lib/story/engine.ts",
     "apps/web/lib/story/feed.ts",
+    "apps/web/lib/story/mapBase.ts",
     "apps/web/lib/story/art.ts",
     "apps/web/lib/story/metrics.ts",
     "apps/web/public/story-art/",
@@ -65,6 +66,7 @@ flowchart LR
   V -->|FC média e 60+ pontos com FC| B1["Batimento 🎬"]:::ok
   V -->|2+ splits válidos| B2["Parciais 🎬"]:::ok
   V -->|30+ pontos de rota com ritmo| B3["Rota pelo ritmo 🎬"]:::ok
+  V -->|30+ pontos de rota| B10["Rota no mapa 🎬<br/>(fora do Feed 4:5)"]:::ok
   V -->|subida de 20 m e 30+ pontos com altitude| B4["Montanha"]:::ok
   V -->|1+ split válido| B5["Recibo"]:::ok
   V -->|500 m ou mais| B6["Bilhete de embarque"]:::ok
@@ -99,7 +101,9 @@ flowchart LR
     { tipo: "erro", nome: "Aparelho bloqueou", acao: "O nome do erro aparece na tela porque o iPhone não tem console.", msg: "O aparelho bloqueou a ação; toque de novo. (NotAllowedError)", onde: "apps/web/components/share/StoryGenerator.tsx:27" },
     { tipo: "card", nome: "Batimento 🎬", acao: "Curva de FC colorida pelas zonas. Precisa de FC média e 60+ pontos com FC.", onde: "apps/web/lib/story/layouts/batimento.ts:62", no: "B1" },
     { tipo: "card", nome: "Parciais 🎬", acao: "Barras por km. Precisa de 2+ splits válidos.", onde: "apps/web/lib/story/layouts/parciais.ts:19", no: "B2" },
-    { tipo: "card", nome: "Rota pelo ritmo 🎬", acao: "Percurso colorido pelo ritmo. Precisa de 30+ pontos de rota com velocidade ou distância.", onde: "apps/web/lib/story/layouts/rotaRitmo.ts:113", no: "B3" },
+    { tipo: "card", nome: "Rota pelo ritmo 🎬", acao: "Percurso colorido pelo ritmo. Precisa de 30+ pontos de rota com velocidade ou distância.", onde: "apps/web/lib/story/layouts/rotaRitmo.ts:111", no: "B3" },
+    { tipo: "card", nome: "Rota no mapa 🎬", acao: "O treino sobre o mapa real (tiles do OpenStreetMap, grátis e sem chave, escurecidos no tom do app), colorido pelo ritmo, com marcadores de km e o crédito © OpenStreetMap. No vídeo a câmera começa perto da largada, segue o ponto por onde o atleta passou (distância e tempo correndo) e nos 20% finais se afasta até a rota inteira, que é também a imagem parada. Baixa dois mosaicos (geral e detalhe, até ~190 tiles) ao escolher o modelo, com o aviso Carregando o mapa… na prévia; sem internet sai sem o mapa. Com foto ou fundo transparente, o mapa não aparece. Precisa de 30+ pontos de rota. Não entra no Feed 4:5.", msg: "Carregando o mapa…", onde: "apps/web/lib/story/layouts/rotaMapa.ts:312", no: "B10" },
+    { tipo: "integração", nome: "Mapa do Story", acao: "Monta o mosaico de tiles do OSM (CORS liberado, então o PNG e o vídeo continuam funcionando), no máximo 4096 px por lado por causa do Safari, e escurece pixel a pixel. O gerador espera o mapa antes de gravar o vídeo e redesenha a prévia quando ele chega.", onde: "apps/web/lib/story/mapBase.ts:1 · apps/web/components/share/StoryGenerator.tsx:181", no: "B10" },
     { tipo: "card", nome: "Montanha", acao: "Perfil de subida. Precisa de 20 m de subida e 30+ pontos com altitude e distância.", onde: "apps/web/lib/story/layouts/montanha.ts:15", no: "B4" },
     { tipo: "card", nome: "Recibo", acao: "Cada km como item de nota fiscal. Precisa de 1+ split.", onde: "apps/web/lib/story/layouts/recibo.ts:47", no: "B5" },
     { tipo: "card", nome: "Bilhete de embarque", acao: "Precisa de 500 m ou mais.", onde: "apps/web/lib/story/layouts/bilhete.ts:33", no: "B6" },

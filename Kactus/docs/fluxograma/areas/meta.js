@@ -3,7 +3,7 @@
 // a cada mudança funcional (regra em Kactus/CLAUDE.md).
 KACTUS_MAPA.meta = {
   atualizado: "01/12/2026",
-  commit: "Prévia do Story inteira e mapa sem o 401 da Stadia",
+  commit: "Story Rota no mapa com câmera acompanhando",
 
   existe: [
     { existe: false, nome: "Cadastro pela tela", detalhe: "Só por script (seed_user) ou pela rota /auth/register com ALLOW_REGISTRATION=true.", onde: "apps/api/kactus_api/routers/auth.py:40" },
@@ -35,6 +35,7 @@ KACTUS_MAPA.meta = {
   ],
 
   historico: [
+    { data: "01/12/2026", commit: "story-rota-mapa", mudanca: "Novo modelo de Story Rota no mapa 🎬: o treino sobre o mapa real do OpenStreetMap escurecido, colorido pelo ritmo. No vídeo a câmera segue o ponto por onde o atleta passou e no fim se afasta até a rota inteira. Modelos podem ter um prepare (carregar algo antes de desenhar): o gerador mostra Carregando o mapa…, redesenha quando chega e espera antes de gravar." },
     { data: "01/12/2026", commit: "story-previa-mapa-401", mudanca: "A prévia do Compartilhar (e do Story do mês) saía achatada no iPhone: o painel é uma coluna com rolagem e a prévia encolhia para caber; agora fica na proporção do arquivo (9:16 ou 4:5) e o painel rola. Os mapas no iPhone mostravam a imagem '401 Error' com QR code da Stadia (sem chave ela só atende localhost e a imagem de erro não dispara o fallback): fora do localhost sem chave vai direto no OpenStreetMap escurecido, e com Stadia um teste por fetch troca para o OSM se ela recusar." },
     { data: "20/11/2026", commit: "garmin-atualizar", mudanca: "Botão ↻ Atualizar em Atividades e no topo do Dashboard: busca o treino novo no Garmin na hora, sem esperar a rodada de 3 h do Controle. Nova rota POST /activities/garmin-sync (mesmo sync incremental do script, só a conta dona da chave, uma busca de cada vez); a lista e o painel recarregam quando entra treino." },
     { data: "31/10/2026", commit: "controle-garmin", mudanca: "O Kactus Controle ganhou a seção Garmin Connect: Buscar agora (janela e menu) e a opção Buscar sozinho a cada 3 h, que vem desmarcada até o --conferir confirmar o arquivo da API. Notifica treino novo ou erro (o mesmo erro só uma vez). O sync_garmin ganhou --json e usa a INITIAL_USER_EMAIL sem --email." },

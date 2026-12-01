@@ -5,8 +5,8 @@ import { dayLabel, DISPLAY, drawBackdrop, drawBrand, percentile, rgba, SANS, smo
 import type { StoryLayout } from "../types";
 
 const ROUTE_BOX = { x: 90, y: 640, w: 900, h: 860 };
-const SLOW = "#2563EB";
-const FAST = "#FF6A00";
+export const SLOW = "#2563EB";
+export const FAST = "#FF6A00";
 
 function hexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -14,7 +14,7 @@ function hexRgb(hex: string): [number, number, number] {
 }
 
 /** 0 = lento (azul), 0.5 = cor do esporte, 1 = rapido (laranja). */
-function ramp(t: number, mid: string): string {
+export function ramp(t: number, mid: string): string {
   const [a, b, u] = t < 0.5 ? [hexRgb(SLOW), hexRgb(mid), t / 0.5] : [hexRgb(mid), hexRgb(FAST), (t - 0.5) / 0.5];
   const c = a.map((v, i) => Math.round(v + (b[i] - v) * u));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
