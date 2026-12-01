@@ -451,7 +451,8 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="relative mx-auto w-full max-w-[280px] touch-none select-none overflow-hidden rounded-tile"
+          // shrink-0: no painel (coluna flex com rolagem) a prévia encolhia para caber e o canvas saía espremido
+          className="relative mx-auto w-full max-w-[280px] shrink-0 touch-none select-none overflow-hidden rounded-tile"
           style={{
             aspectRatio: `${size.w} / ${size.h}`,
             cursor: photo ? "grab" : "default",

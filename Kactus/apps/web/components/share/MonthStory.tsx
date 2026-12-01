@@ -126,12 +126,12 @@ export function MonthStory({ month, onClose }: { month: MonthSummary; onClose: (
 
   return (
     <div onClick={onClose} className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6" style={{ background: "rgba(0,0,0,0.8)", backdropFilter: "blur(6px)" }} role="dialog" aria-modal="true" aria-label="Story do mês">
-      <div onClick={(e) => e.stopPropagation()} className="od-panel flex w-full max-w-[420px] flex-col !rounded-b-none sm:!rounded-card" style={{ background: "#0e0e0e", maxHeight: "min(95dvh, calc(100dvh - env(safe-area-inset-top) - 8px))" }}>
+      <div onClick={(e) => e.stopPropagation()} className="od-panel flex w-full max-w-[420px] flex-col overflow-y-auto !rounded-b-none sm:!rounded-card" style={{ background: "#0e0e0e", maxHeight: "min(95dvh, calc(100dvh - env(safe-area-inset-top) - 8px))" }}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-lg font-extrabold">Story do mês</h3>
           <button onClick={onClose} className="od-icon-btn !h-8 !w-8 !rounded-full" aria-label="Fechar">✕</button>
         </div>
-        <div className="relative mx-auto w-full max-w-[260px] overflow-hidden rounded-tile" style={{ aspectRatio: `${STORY_W} / ${STORY_H}` }}>
+        <div className="relative mx-auto w-full max-w-[260px] shrink-0 overflow-hidden rounded-tile" style={{ aspectRatio: `${STORY_W} / ${STORY_H}` }}>
           <canvas ref={canvasRef} width={STORY_W} height={STORY_H} className="h-full w-full" />
           {!file && <div className="od-skeleton absolute inset-0" aria-hidden />}
         </div>

@@ -75,7 +75,7 @@ flowchart LR
     },
   ],
   inventario: [
-    { tipo: "modal", nome: "Compartilhar", acao: "Prévia 1080×1920 em até 280 px de largura; fecha com ✕, clique fora ou Esc. Trava a rolagem da página.", onde: "apps/web/components/share/StoryGenerator.tsx:414", no: "MOD" },
+    { tipo: "modal", nome: "Compartilhar", acao: "Prévia 1080×1920 (ou 1080×1350 no Feed) em até 280 px de largura, sempre na proporção do arquivo (não encolhe quando o painel não cabe na tela; o painel rola). Fecha com ✕, clique fora ou Esc. Trava a rolagem da página.", onde: "apps/web/components/share/StoryGenerator.tsx:448", no: "MOD" },
     { tipo: "API", nome: "Perfil para o Story", acao: "Nome (passageiro do Bilhete) e zonas de FC (cores do Batimento).", api: "GET /profile", onde: "apps/web/components/share/StoryGenerator.tsx:93", no: "PRF" },
     { tipo: "cálculo", nome: "Modelos disponíveis", acao: "Filtra os 26 pela rota (requiresRoute) e pela regra de cada modelo de dados.", onde: "apps/web/lib/story/layouts/index.ts:59", no: "AV,V" },
     { tipo: "seção", nome: "Grupos do carrossel", acao: "🎬 Viram vídeo · Feitos com seus dados · Artes Kactus, nessa ordem.", onde: "apps/web/components/share/StoryGenerator.tsx:111", no: "GR" },

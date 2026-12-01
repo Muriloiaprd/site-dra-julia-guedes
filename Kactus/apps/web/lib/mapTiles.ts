@@ -2,9 +2,14 @@ import L from "leaflet";
 
 /**
  * Tiles escuros (Stadia Maps "Alidade Smooth Dark", sobre dados OpenStreetMap).
- * Gratuitos em localhost sem chave; fora do localhost (ex. IP na rede local),
- * defina NEXT_PUBLIC_STADIA_API_KEY para nao levar 401/403 do provedor.
- * O antigo CARTO passou a exigir chave e parou de funcionar sem uma.
+ * Sem chave, a Stadia so libera localhost: pelo iPhone (Tailscale, *.ts.net)
+ * ela responde 401 com uma IMAGEM de erro ("401 Error" + QR code). O navegador
+ * mostra essa imagem como se fosse o mapa e o "tileerror" do Leaflet nunca
+ * dispara, entao o fallback por erro sozinho nao resolve.
+ * Por isso: fora do localhost e sem NEXT_PUBLIC_STADIA_API_KEY, vai direto no
+ * OSM escurecido; com chave (ou no localhost), um teste unico com fetch confere
+ * o status de verdade e troca para o OSM se a Stadia recusar.
+ * O antigo CARTO passou a exigir chave (tambem devolve imagem de erro com 200).
  */
 const STADIA_KEY = process.env.NEXT_PUBLIC_STADIA_API_KEY;
 const STADIA_QS = STADIA_KEY ? `?api_key=${STADIA_KEY}` : "";
@@ -21,21 +26,50 @@ export const FALLBACK_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 export const FALLBACK_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+/** A Stadia sem chave so atende localhost; com chave, atende qualquer endereco liberado no painel dela. */
+function stadiaMayWork(): boolean {
+  if (STADIA_KEY) return true;
+  return typeof window !== "undefined" && LOCAL_HOSTS.has(window.location.hostname);
+}
+
+// um teste por carregamento da pagina, compartilhado por todos os mapas
+let stadiaProbe: Promise<boolean> | null = null;
+
+/** Pede um tile de verdade e olha o status (a Stadia libera CORS). Erro de rede conta como recusa. */
+function probeStadia(): Promise<boolean> {
+  if (!stadiaProbe) {
+    stadiaProbe = fetch(`https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/0/0/0.png${STADIA_QS}`, { cache: "force-cache" })
+      .then((r) => r.ok)
+      .catch(() => false);
+  }
+  return stadiaProbe;
+}
+
 /**
- * Adiciona a camada de tiles com fallback automatico: se o Stadia falhar
- * (chave invalida, offline, bloqueio), troca para OSM padrao escurecido via
- * CSS, sem deixar o mapa sem base nenhuma.
+ * Adiciona a camada de tiles: Stadia escuro quando ela atende este endereco,
+ * senao OSM padrao escurecido via CSS, sem nunca mostrar a imagem de erro.
  */
 export function addBaseLayer(map: L.Map, containerEl: HTMLElement, noLabels = false): L.TileLayer {
-  const url = noLabels ? DARK_TILES_NO_LABELS : DARK_TILES;
-  const layer = L.tileLayer(url, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map);
-  layer.once("tileerror", () => {
+  if (!stadiaMayWork()) {
+    containerEl.classList.add("od-map-osm-dark");
+    return L.tileLayer(FALLBACK_TILES, { attribution: FALLBACK_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+  }
+
+  const layer = L.tileLayer(noLabels ? DARK_TILES_NO_LABELS : DARK_TILES, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+  let switched = false;
+  const useFallback = () => {
+    // o mapa pode ter sido fechado antes de o teste responder
+    if (switched || !map.hasLayer(layer)) return;
+    switched = true;
     containerEl.classList.add("od-map-osm-dark");
     layer.setUrl(FALLBACK_TILES);
-    layer.options.attribution = FALLBACK_ATTRIBUTION;
-    map.attributionControl.setPrefix(false);
+    map.attributionControl.removeAttribution(TILE_ATTRIBUTION);
     map.attributionControl.addAttribution(FALLBACK_ATTRIBUTION);
-  });
+  };
+  layer.once("tileerror", useFallback);
+  probeStadia().then((ok) => { if (!ok) useFallback(); });
   return layer;
 }
 
