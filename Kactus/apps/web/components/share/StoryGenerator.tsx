@@ -79,7 +79,9 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
   // gravacao do video: o efeito de redesenho fica parado enquanto os quadros sao desenhados a mao
   const recordingRef = useRef(false);
   const [recording, setRecording] = useState<number | null>(null);
-  const [video, setVideo] = useState<{ blob: Blob; url: string; ext: string; layoutId: string } | null>(null);
+  const [video, setVideo] = useState<{ blob: Blob; url: string; ext: string; layoutId: string; seconds: number } | null>(null);
+  // duração escolhida (s), para os modelos que deixam escolher (layout.video)
+  const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
   const [redrawTick, setRedrawTick] = useState(0);
   // modelo que baixa algo antes de desenhar (o mapa do "Rota no mapa")
   const [preparing, setPreparing] = useState<string | null>(null);
@@ -121,6 +123,9 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
   const layoutGroup = groups.find((g) => g.items.includes(layout));
   // o video grava o modelo escolhido, quando ele sabe se animar
   const videoLayout = layout?.animated ? layout : null;
+  const chosenSeconds = videoLayout?.video
+    ? videoSeconds != null && videoLayout.video.options.includes(videoSeconds) ? videoSeconds : videoLayout.video.default
+    : null;
 
   function step(delta: number) {
     if (busy === "video" || layouts.length < 2) return;
@@ -242,11 +247,15 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
       if (!mime || typeof canvas.captureStream !== "function") throw new Error("Este navegador não grava o vídeo do Story; use a imagem");
       const [art] = await Promise.all([loadArt(vl.art), loadStoryFonts(), vl.prepare?.({ activity, routePoints, splits })]);
       const ctx = canvas.getContext("2d")!;
-      const frame = (progress: number) => {
+      // modelo com roteiro proprio: tempo linear na duracao escolhida; senao, desenha (com ease) e segura
+      const totalMs = chosenSeconds != null ? chosenSeconds * 1000 : VIDEO_DRAW_MS + VIDEO_HOLD_MS;
+      const frame = (t: number) => {
+        const progress = chosenSeconds != null ? Math.min(1, t / totalMs) : easeInOut(Math.min(1, t / VIDEO_DRAW_MS));
         // video nao tem canal alfa: sempre com fundo (foto ou o preto da marca)
         drawInFormat(ctx, format, vl, {
           activity, metrics, routePoints, photo: photo as StoryPhoto | null, art, transparent: false, color,
           splits, zones, hrZones: profile.hrZones, athleteName: profile.name, progress,
+          video: chosenSeconds != null ? { t: Math.min(t, totalMs) / 1000, total: chosenSeconds } : undefined,
         });
       };
       frame(0);
@@ -261,9 +270,9 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
       await new Promise<void>((resolve) => {
         const tick = () => {
           const t = performance.now() - t0;
-          frame(easeInOut(Math.min(1, t / VIDEO_DRAW_MS)));
-          if (t - lastUi > 100) { lastUi = t; setRecording(Math.min(1, t / (VIDEO_DRAW_MS + VIDEO_HOLD_MS))); }
-          if (t < VIDEO_DRAW_MS + VIDEO_HOLD_MS) requestAnimationFrame(tick);
+          frame(t);
+          if (t - lastUi > 100) { lastUi = t; setRecording(Math.min(1, t / totalMs)); }
+          if (t < totalMs) requestAnimationFrame(tick);
           else resolve();
         };
         requestAnimationFrame(tick);
@@ -274,7 +283,7 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
       if (!chunks.length) throw new Error("O vídeo saiu vazio; tente de novo ou use a imagem");
       const type = mime.split(";")[0];
       const blob = new Blob(chunks, { type });
-      setVideo({ blob, url: URL.createObjectURL(blob), ext: type === "video/mp4" ? "mp4" : "webm", layoutId: vl.id });
+      setVideo({ blob, url: URL.createObjectURL(blob), ext: type === "video/mp4" ? "mp4" : "webm", layoutId: vl.id, seconds: totalMs / 1000 });
     } catch (e) {
       setActionError(errorText(e, "Não foi possível gravar o vídeo"));
     } finally {
@@ -573,7 +582,24 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
         )}
 
         {videoLayout && (
-          <div className="mt-4 flex justify-center">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            {videoLayout.video && chosenSeconds != null && (
+              <div className="inline-flex rounded-full p-0.5" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.12)" }} role="radiogroup" aria-label="Duração do vídeo">
+                {videoLayout.video.options.map((sec) => (
+                  <button
+                    key={sec}
+                    role="radio"
+                    aria-checked={chosenSeconds === sec}
+                    disabled={busy !== null}
+                    onClick={() => setVideoSeconds(sec)}
+                    className="rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums transition-colors"
+                    style={chosenSeconds === sec ? { background: "#00FF66", color: "#000" } : { color: "#B8B8B8" }}
+                  >
+                    {sec} s
+                  </button>
+                ))}
+              </div>
+            )}
             <button onClick={handleRecord} disabled={busy !== null} className="od-btn od-btn-secondary od-btn-sm relative overflow-hidden">
               {recording !== null && (
                 <span className="absolute inset-y-0 left-0 bg-[rgba(0,255,102,0.18)]" style={{ width: `${recording * 100}%` }} aria-hidden />
@@ -588,7 +614,7 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
             <video src={video.url} autoPlay loop muted playsInline className="h-24 w-auto rounded-md" aria-label="Prévia do vídeo" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">Vídeo pronto · {layouts.find((l) => l.id === video.layoutId)?.label}</p>
-              <p className="text-[0.7rem] text-brand-muted">{((VIDEO_DRAW_MS + VIDEO_HOLD_MS) / 1000).toLocaleString("pt-BR")} s · {video.ext.toUpperCase()} · {(video.blob.size / 1e6).toFixed(1)} MB</p>
+              <p className="text-[0.7rem] text-brand-muted">{video.seconds.toLocaleString("pt-BR")} s · {video.ext.toUpperCase()} · {(video.blob.size / 1e6).toFixed(1)} MB</p>
               <div className="mt-2 flex gap-2">
                 <button onClick={handleShareVideo} className="od-btn od-btn-primary od-btn-sm">Compartilhar vídeo</button>
                 <button onClick={handleSaveVideo} className="od-btn od-btn-ghost od-btn-sm">Salvar</button>

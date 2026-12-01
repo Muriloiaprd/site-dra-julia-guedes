@@ -50,10 +50,13 @@ flowchart TD
   CP --> CL{"Navegador copia imagem?"}:::decisao
   CL -->|sim| OKC["Copiado!"]:::ok
   CL -->|não| CE["Copiar não é suportado neste navegador"]:::erro
-  GR -->|modelo vira vídeo| REC("🎬 Gravar vídeo"):::acao
+  GR -->|modelo vira vídeo| DUR{"Modelo deixa escolher<br/>a duração?"}:::decisao
+  DUR -->|Rota no mapa| SEG("15 s · 20 s · 25 s"):::acao
+  SEG --> REC
+  DUR -->|os outros| REC("🎬 Gravar vídeo"):::acao
   REC --> MR{"MediaRecorder grava<br/>MP4 ou WebM?"}:::decisao
   MR -->|não| VE["Este navegador não grava o vídeo do Story; use a imagem"]:::erro
-  MR -->|sim| GRAV(["Gravando… N%<br/>5,5 s desenhando + 2 s parado"]):::estado
+  MR -->|sim| GRAV(["Gravando… N%<br/>5,5 s desenhando + 2 s parado<br/>(Rota no mapa: a duração escolhida)"]):::estado
   GRAV --> VID["Vídeo pronto<br/>Compartilhar vídeo · Salvar"]:::ok
 `,
     },
@@ -95,14 +98,15 @@ flowchart LR
     { tipo: "botão", nome: "Salvar", acao: "Baixa kactus_story_<id>.png. No iPhone vai para o app Arquivos.", msg: "Não foi possível salvar a imagem", onde: "apps/web/components/share/StoryGenerator.tsx:358", no: "SV,DL" },
     { tipo: "botão", nome: "Copiar", acao: "Copia a imagem para a área de transferência.", msg: "Copiado! · Copiar não é suportado neste navegador", onde: "apps/web/components/share/StoryGenerator.tsx:398", no: "CP,CL,OKC,CE" },
     { tipo: "aviso", nome: "Dica no celular", msg: "Para a galeria: Compartilhar → Salvar imagem/vídeo. \"Salvar\" guarda no app Arquivos.", onde: "apps/web/components/share/StoryGenerator.tsx:592" },
-    { tipo: "botão", nome: "🎬 Gravar vídeo", acao: "Só nos modelos que se animam. Grava o canvas a 30 fps, MP4 se o navegador deixar, senão WebM.", msg: "Gravando… N%", onde: "apps/web/components/share/StoryGenerator.tsx:214", no: "REC,MR,GRAV" },
+    { tipo: "campo", nome: "Duração do vídeo (15 s · 20 s · 25 s)", acao: "Aparece ao lado do Gravar vídeo só nos modelos que deixam escolher (hoje o Rota no mapa; padrão 20 s). Só o trecho com a câmera seguindo estica; o afastamento e o final com a logo têm tempo fixo.", onde: "apps/web/components/share/StoryGenerator.tsx:587", no: "DUR,SEG" },
+    { tipo: "botão", nome: "🎬 Gravar vídeo", acao: "Só nos modelos que se animam. Grava o canvas a 30 fps, MP4 se o navegador deixar, senão WebM. Os modelos comuns desenham em 5,5 s e seguram 2 s; o Rota no mapa segue o próprio roteiro na duração escolhida.", msg: "Gravando… N%", onde: "apps/web/components/share/StoryGenerator.tsx:234", no: "REC,MR,GRAV" },
     { tipo: "erro", nome: "Vídeo não suportado ou vazio", msg: "Este navegador não grava o vídeo do Story; use a imagem · O vídeo saiu vazio; tente de novo ou use a imagem", onde: "apps/web/components/share/StoryGenerator.tsx:227", no: "VE" },
-    { tipo: "sucesso", nome: "Vídeo pronto", acao: "Prévia em loop com duração (7,5 s), formato e tamanho; Compartilhar vídeo e Salvar.", onde: "apps/web/components/share/StoryGenerator.tsx:565", no: "VID" },
+    { tipo: "sucesso", nome: "Vídeo pronto", acao: "Prévia em loop com duração (7,5 s, ou a escolhida no Rota no mapa), formato e tamanho; Compartilhar vídeo e Salvar.", onde: "apps/web/components/share/StoryGenerator.tsx:616", no: "VID" },
     { tipo: "erro", nome: "Aparelho bloqueou", acao: "O nome do erro aparece na tela porque o iPhone não tem console.", msg: "O aparelho bloqueou a ação; toque de novo. (NotAllowedError)", onde: "apps/web/components/share/StoryGenerator.tsx:27" },
     { tipo: "card", nome: "Batimento 🎬", acao: "Curva de FC colorida pelas zonas. Precisa de FC média e 60+ pontos com FC.", onde: "apps/web/lib/story/layouts/batimento.ts:62", no: "B1" },
     { tipo: "card", nome: "Parciais 🎬", acao: "Barras por km. Precisa de 2+ splits válidos.", onde: "apps/web/lib/story/layouts/parciais.ts:19", no: "B2" },
     { tipo: "card", nome: "Rota pelo ritmo 🎬", acao: "Percurso colorido pelo ritmo. Precisa de 30+ pontos de rota com velocidade ou distância.", onde: "apps/web/lib/story/layouts/rotaRitmo.ts:111", no: "B3" },
-    { tipo: "card", nome: "Rota no mapa 🎬", acao: "O treino sobre o mapa real (tiles do OpenStreetMap, grátis e sem chave, escurecidos no tom do app), colorido pelo ritmo, com marcadores de km e o crédito © OpenStreetMap. No vídeo a câmera começa perto da largada, segue o ponto por onde o atleta passou (distância e tempo correndo) e nos 20% finais se afasta até a rota inteira, que é também a imagem parada. Baixa dois mosaicos (geral e detalhe, até ~190 tiles) ao escolher o modelo, com o aviso Carregando o mapa… na prévia; sem internet sai sem o mapa. Com foto ou fundo transparente, o mapa não aparece. Precisa de 30+ pontos de rota. Não entra no Feed 4:5.", msg: "Carregando o mapa…", onde: "apps/web/lib/story/layouts/rotaMapa.ts:312", no: "B10" },
+    { tipo: "card", nome: "Rota no mapa 🎬", acao: "O treino sobre o mapa real (tiles do OpenStreetMap, grátis e sem chave, escurecidos no tom do app), colorido pelo ritmo, com marcadores de km e o crédito © OpenStreetMap. No vídeo a câmera começa perto da largada, segue o ponto por onde o atleta passou (distância e tempo correndo) e depois se afasta até a rota inteira, que é também a imagem parada. O vídeo dura 15, 20 ou 25 s (escolha do atleta) e termina com a marca: um cometa de luz percorre a rota, na chegada estoura uma onda verde que abre a tela preta do Kactus, onde o símbolo entra crescendo com um brilho, o nome KACTUS abre do meio, o traçado do treino se desenha atrás e o resumo (distância, tempo, data) fecha a cena. Baixa dois mosaicos (geral e detalhe, até ~190 tiles) ao escolher o modelo, com o aviso Carregando o mapa… na prévia; sem internet sai sem o mapa. Com foto ou fundo transparente, o mapa não aparece. Precisa de 30+ pontos de rota. Não entra no Feed 4:5.", msg: "Carregando o mapa…", onde: "apps/web/lib/story/layouts/rotaMapa.ts:575", no: "B10" },
     { tipo: "integração", nome: "Mapa do Story", acao: "Monta o mosaico de tiles do OSM (CORS liberado, então o PNG e o vídeo continuam funcionando), no máximo 4096 px por lado por causa do Safari, e escurece pixel a pixel. O gerador espera o mapa antes de gravar o vídeo e redesenha a prévia quando ele chega.", onde: "apps/web/lib/story/mapBase.ts:1 · apps/web/components/share/StoryGenerator.tsx:181", no: "B10" },
     { tipo: "card", nome: "Montanha", acao: "Perfil de subida. Precisa de 20 m de subida e 30+ pontos com altitude e distância.", onde: "apps/web/lib/story/layouts/montanha.ts:15", no: "B4" },
     { tipo: "card", nome: "Recibo", acao: "Cada km como item de nota fiscal. Precisa de 1+ split.", onde: "apps/web/lib/story/layouts/recibo.ts:47", no: "B5" },

@@ -1,6 +1,7 @@
 import type { ActivityDetail, ActivityPoint } from "@/lib/api";
 import { activeSeconds, distanceParts, formatDuration, formatPaceShort, isBikeSport } from "@/lib/utils";
 import { STORY_H, STORY_W } from "../engine";
+import { loadArt } from "../art";
 import { dayLabel, DISPLAY, drawBackdrop, drawBrand, percentile, rgba, SANS, smooth, speedSeries, startDate, txt, WORDMARK } from "../draw";
 import { drawMosaic, loadMosaic, MAP_ATTRIBUTION, metersPerWorld, pickZoom, worldXY, type MapMosaic, type WorldBounds } from "../mapBase";
 import type { StoryLayout, StoryLayoutData } from "../types";
@@ -10,6 +11,11 @@ import { FAST, ramp, SLOW } from "./rotaRitmo";
  * "Rota no mapa": o treino sobre o mapa real (OpenStreetMap escurecido). No vídeo,
  * a câmera vem perto, seguindo o ponto por onde o atleta passou, e no fim se afasta
  * até mostrar a rota inteira, que é também a imagem parada.
+ *
+ * Roteiro do vídeo (duração escolhida de 15 a 25 s; só o trecho "seguindo" estica):
+ *   seguindo → afastando (ZOOM_S) → rota inteira parada (HOLD_S) → final (OUTRO_S):
+ *   um cometa de luz percorre a rota, na chegada estoura uma onda verde que abre
+ *   a tela da marca, e a logo entra com o traçado do treino desenhado atrás.
  */
 
 // ponto da tela que a câmera segue (um pouco abaixo do meio: o topo tem o ritmo)
@@ -18,9 +24,25 @@ const AY = 1040;
 // caixa da rota no quadro final (a imagem parada)
 const FINAL_BOX = { w: 900, h: 860 };
 const FINAL_MARGIN = 0.08;
-// até 80% do vídeo a linha corre com a câmera perto; nos 20% finais a câmera se afasta
+// sem roteiro (progress solto): até 80% a linha corre com a câmera perto; nos 20% finais se afasta
 const ZOOM_OUT_AT = 0.8;
 const BUCKETS = 16;
+// roteiro do vídeo, em segundos
+const ZOOM_S = 2.4;
+const HOLD_S = 0.9;
+const OUTRO_S = 3.6;
+const MIN_FOLLOW_S = 4;
+// tempos dentro do final (segundos desde o começo dele)
+const COMET_END = 1.1;
+const WAVE_START = 1.0;
+const WAVE_S = 0.75;
+const WAVE_LAG = 0.15; // a abertura preta vem logo atrás da onda verde
+const LOGO_START = 1.25;
+// as duas cores do símbolo do Kactus
+const BRAND_DARK = "#12B06A";
+const BRAND_LIME = "#C6E41C";
+const SYMBOL = "/brand/kactus-simbolo.png";
+let symbol: HTMLImageElement | null = null;
 
 interface Track {
   world: [number, number][];
@@ -147,11 +169,33 @@ async function buildMap(a: ActivityDetail): Promise<void> {
   mapCache.set(a, { overview, detail });
 }
 
-/** Câmera do quadro: centro (mundo) e escala. `progress` 1 = quadro final. */
-function camera(t: Track, progress: number): { cx: number; cy: number; scale: number; head: number } {
+const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+const easeOut = (u: number) => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+const backOut = (u: number) => { const c = 1.70158, v = clamp(u, 0, 1) - 1; return 1 + (c + 1) * v * v * v + c * v * v; };
+
+/**
+ * Em que ponto do roteiro o quadro está: `r` = quanto da rota já foi (0..1),
+ * `z` = quanto a câmera já se afastou (1 = quadro final), `outro` = segundos
+ * dentro do final com a logo (null = ainda não chegou).
+ */
+function timeline(data: StoryLayoutData): { r: number; z: number; outro: number | null } {
+  if (data.video) {
+    const { t, total } = data.video;
+    const follow = Math.max(MIN_FOLLOW_S, total - OUTRO_S - HOLD_S - ZOOM_S);
+    if (t < follow) return { r: 0.5 - Math.cos((Math.PI * t) / follow) / 2, z: 0, outro: null };
+    if (t < follow + ZOOM_S) return { r: 1, z: (t - follow) / ZOOM_S, outro: null };
+    const o = t - follow - ZOOM_S - HOLD_S;
+    return { r: 1, z: 1, outro: o >= 0 ? o : null };
+  }
+  const p = clamp(data.progress ?? 1, 0, 1);
+  if (p >= 1) return { r: 1, z: 1, outro: null };
+  return { r: Math.min(1, p / ZOOM_OUT_AT), z: p <= ZOOM_OUT_AT ? 0 : (p - ZOOM_OUT_AT) / (1 - ZOOM_OUT_AT), outro: null };
+}
+
+/** Câmera do quadro: centro (mundo) e escala. `r` = rota percorrida, `z` = afastamento (1 = quadro final). */
+function camera(t: Track, r: number, z: number): { cx: number; cy: number; scale: number; head: number } {
   const n = t.world.length;
-  const r = progress >= 1 ? 1 : Math.min(1, progress / ZOOM_OUT_AT);
-  const head = r * (n - 1);
+  const head = clamp(r, 0, 1) * (n - 1);
 
   // centro da câmera = média dos pontos numa janela em volta da ponta: segue sem tremer nas curvas
   const i0 = Math.floor(head);
@@ -167,11 +211,10 @@ function camera(t: Track, progress: number): { cx: number; cy: number; scale: nu
   const fx = k ? (sx / k) * 0.6 + hx * 0.4 : hx;
   const fy = k ? (sy / k) * 0.6 + hy * 0.4 : hy;
 
-  if (progress >= 1) return { cx: t.center[0], cy: t.center[1], scale: t.sFinal, head };
-  if (progress <= ZOOM_OUT_AT) return { cx: fx, cy: fy, scale: t.sFollow, head };
+  if (z >= 1) return { cx: t.center[0], cy: t.center[1], scale: t.sFinal, head };
+  if (z <= 0) return { cx: fx, cy: fy, scale: t.sFollow, head };
   // afastando: escala em log (velocidade de zoom constante) e centro indo para o meio da rota
-  const u = (progress - ZOOM_OUT_AT) / (1 - ZOOM_OUT_AT);
-  const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const e = easeInOut(z);
   const scale = Math.exp(Math.log(t.sFollow) + (Math.log(t.sFinal) - Math.log(t.sFollow)) * e);
   return { cx: fx + (t.center[0] - fx) * e, cy: fy + (t.center[1] - fy) * e, scale, head };
 }
@@ -222,7 +265,7 @@ function drawVeils(ctx: CanvasRenderingContext2D) {
   ctx.restore();
 }
 
-function drawTrack(ctx: CanvasRenderingContext2D, t: Track, cam: { cx: number; cy: number; scale: number; head: number }, color: string, progress: number) {
+function drawTrack(ctx: CanvasRenderingContext2D, t: Track, cam: { cx: number; cy: number; scale: number; head: number }, color: string, done: boolean) {
   const P = ([x, y]: [number, number]): [number, number] => [AX + (x - cam.cx) * cam.scale, AY + (y - cam.cy) * cam.scale];
   const pts = t.world.map(P);
   const n = pts.length;
@@ -288,7 +331,7 @@ function drawTrack(ctx: CanvasRenderingContext2D, t: Track, cam: { cx: number; c
     txt(ctx, String(m.km), x, y + 1, { font: `800 18px ${DISPLAY}`, color: "#fff", align: "center", baseline: "middle" });
   }
 
-  const rings = progress >= 1 ? [pts[0], pts[n - 1]] : [pts[0]];
+  const rings = done ? [pts[0], pts[n - 1]] : [pts[0]];
   for (const [x, y] of rings) {
     ctx.save();
     ctx.strokeStyle = "#fff";
@@ -296,7 +339,7 @@ function drawTrack(ctx: CanvasRenderingContext2D, t: Track, cam: { cx: number; c
     ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
-  if (progress < 1) {
+  if (!done) {
     const hc = colors[bucketOf(i0)];
     ctx.save();
     ctx.fillStyle = rgba("#FFFFFF", 0.2);
@@ -309,6 +352,226 @@ function drawTrack(ctx: CanvasRenderingContext2D, t: Track, cam: { cx: number; c
   }
 }
 
+/** Índice e fração do ponto que está a `d` (unidades de mundo) do começo da rota. */
+function at(t: Track, d: number): { i: number; f: number } {
+  let lo = 0, hi = t.cum.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (t.cum[m] <= d) lo = m; else hi = m;
+  }
+  const seg = t.cum[hi] - t.cum[lo];
+  return { i: lo, f: seg > 0 ? clamp((d - t.cum[lo]) / seg, 0, 1) : 0 };
+}
+
+/** Pedaço da rota (em tela) entre as distâncias d0 e d1, com as pontas interpoladas. */
+function slice(t: Track, pts: [number, number][], d0: number, d1: number): [number, number][] {
+  const a = at(t, d0), b = at(t, d1);
+  const lerp = (p: { i: number; f: number }): [number, number] => {
+    const j = Math.min(pts.length - 1, p.i + 1);
+    return [pts[p.i][0] + (pts[j][0] - pts[p.i][0]) * p.f, pts[p.i][1] + (pts[j][1] - pts[p.i][1]) * p.f];
+  };
+  const out = [lerp(a)];
+  for (let i = a.i + 1; i <= b.i; i++) out.push(pts[i]);
+  out.push(lerp(b));
+  return out;
+}
+
+function strokePath(ctx: CanvasRenderingContext2D, line: [number, number][]) {
+  ctx.beginPath();
+  line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+/** Final 1: um cometa de luz percorre a rota inteira, da largada até a chegada. */
+function drawComet(ctx: CanvasRenderingContext2D, t: Track, pts: [number, number][], o: number, color: string) {
+  const u = clamp(o / COMET_END, 0, 1);
+  if (u <= 0) return;
+  const total = t.cum[t.cum.length - 1];
+  const head = total * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+  const tail = total * 0.22;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.globalCompositeOperation = "lighter";
+  // rastro: pedaços cada vez mais fortes e grossos até a ponta
+  const K = 10;
+  for (let k = 0; k < K; k++) {
+    const a = Math.max(0, head - tail * (1 - k / K));
+    const b = Math.max(0, head - tail * (1 - (k + 1) / K));
+    if (b <= a) continue;
+    const w = (k + 1) / K;
+    ctx.strokeStyle = rgba("#FFFFFF", 0.1 + 0.55 * w);
+    ctx.lineWidth = 6 + 10 * w;
+    strokePath(ctx, slice(t, pts, a, b));
+  }
+  // ponta brilhante; some ao chegar, quando a onda estoura
+  const fade = 1 - clamp((o - COMET_END + 0.1) / 0.2, 0, 1);
+  if (fade > 0) {
+    const [x, y] = slice(t, pts, head, head)[0];
+    ctx.globalAlpha = fade;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 60;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// brilho passando pelo símbolo: desenhado num canvas à parte, recortado no formato da logo
+let shineCanvas: HTMLCanvasElement | null = null;
+function drawShine(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, u: number) {
+  const cw = Math.ceil(w), ch = Math.ceil(h);
+  if (!shineCanvas) shineCanvas = document.createElement("canvas");
+  const c = shineCanvas;
+  if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+  const g = c.getContext("2d");
+  if (!g) return;
+  g.globalCompositeOperation = "source-over";
+  g.clearRect(0, 0, cw, ch);
+  g.drawImage(img, 0, 0, cw, ch);
+  g.globalCompositeOperation = "source-in";
+  const band = -cw + cw * 3 * u;
+  const grad = g.createLinearGradient(band, 0, band + cw * 0.6, ch * 0.4);
+  grad.addColorStop(0, "rgba(255,255,255,0)");
+  grad.addColorStop(0.5, "rgba(255,255,255,0.85)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, cw, ch);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.drawImage(c, x, y, w, h);
+  ctx.restore();
+}
+
+/** Tela da marca (preto, brilho verde, traçado do treino atrás e a logo entrando). `l` = segundos desde que ela começa. */
+function drawLogoScene(ctx: CanvasRenderingContext2D, t: Track | null, data: StoryLayoutData, l: number) {
+  const cy = 860;
+  ctx.fillStyle = "#050505";
+  ctx.fillRect(0, 0, STORY_W, STORY_H);
+  const glow = ctx.createRadialGradient(540, cy, 0, 540, cy, 900);
+  glow.addColorStop(0, rgba(BRAND_DARK, 0.26 * easeOut(l / 0.8)));
+  glow.addColorStop(1, rgba(BRAND_DARK, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, STORY_W, STORY_H);
+
+  // o traçado do treino se desenhando atrás da logo, como uma assinatura
+  if (t) {
+    const box = 820;
+    const sx = t.bounds.x1 - t.bounds.x0 || 1e-9, sy = t.bounds.y1 - t.bounds.y0 || 1e-9;
+    const s = Math.min(box / sx, box / sy);
+    const pts = t.world.map(([x, y]): [number, number] => [540 + (x - t.center[0]) * s, cy + (y - t.center[1]) * s]);
+    const total = t.cum[t.cum.length - 1];
+    const u = easeOut(l / 1.1);
+    if (u > 0) {
+      const line = slice(t, pts, 0, total * u);
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = rgba("#FFFFFF", 0.16);
+      ctx.lineWidth = 7;
+      strokePath(ctx, line);
+      if (u < 0.999) {
+        const [x, y] = line[line.length - 1];
+        ctx.shadowColor = BRAND_LIME;
+        ctx.shadowBlur = 30;
+        ctx.fillStyle = BRAND_LIME;
+        ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // símbolo: cresce passando um pouco do tamanho (backOut) e depois um brilho corre por ele
+  const sym = symbol;
+  const ls = (l - 0.35) / 0.65;
+  if (sym?.width && ls > 0) {
+    const h = 400 * (0.55 + 0.45 * backOut(ls));
+    const w = (sym.width / sym.height) * h;
+    ctx.save();
+    ctx.globalAlpha = clamp(ls * 2, 0, 1);
+    ctx.drawImage(sym, 540 - w / 2, cy - h / 2, w, h);
+    ctx.restore();
+    const shine = (l - 1.1) / 0.55;
+    if (shine > 0 && shine < 1) drawShine(ctx, sym, 540 - w / 2, cy - h / 2, w, h, shine);
+  }
+
+  // nome KACTUS abrindo do meio para os lados
+  const lw = (l - 0.8) / 0.5;
+  if (data.art.width && lw > 0) {
+    const h = 92;
+    const w = (data.art.width / data.art.height) * h;
+    const open = easeOut(lw);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(540 - (w / 2 + 10) * open, 1110, (w + 20) * open, h + 20);
+    ctx.clip();
+    ctx.globalAlpha = clamp(lw * 1.5, 0, 1);
+    drawBrand(ctx, data.art, 540, 1120, h);
+    ctx.restore();
+  }
+
+  // o resumo do treino fechando a cena
+  const lt = (l - 1.2) / 0.4;
+  if (lt > 0) {
+    const a = data.activity;
+    const dist = distanceParts(a.distance_m);
+    const e = easeOut(lt);
+    ctx.save();
+    ctx.globalAlpha = e;
+    txt(ctx, `${dist.value} ${dist.unit}  ·  ${formatDuration(activeSeconds(a))}`, 540, 1330 - 14 * (1 - e), { font: `700 40px ${SANS}`, color: "rgba(255,255,255,0.85)", align: "center" });
+    txt(ctx, dayLabel(startDate(a)), 540, 1385 - 14 * (1 - e), { font: `500 26px ${SANS}`, color: "rgba(255,255,255,0.5)", align: "center", tracking: 4 });
+    ctx.restore();
+  }
+}
+
+/**
+ * Final do vídeo, por cima do quadro da rota inteira: cometa → onda verde saindo
+ * da chegada → a tela da marca aparece por dentro da onda e toma a tela toda.
+ */
+function drawOutro(ctx: CanvasRenderingContext2D, t: Track | null, cam: { cx: number; cy: number; scale: number } | null, data: StoryLayoutData, o: number) {
+  let origin: [number, number] = [AX, AY];
+  if (t && cam) {
+    const pts = t.world.map(([x, y]): [number, number] => [AX + (x - cam.cx) * cam.scale, AY + (y - cam.cy) * cam.scale]);
+    if (o < COMET_END + 0.2) drawComet(ctx, t, pts, o, data.color);
+    origin = pts[pts.length - 1];
+  }
+  const [ox, oy] = origin;
+  const corners: [number, number][] = [[0, 0], [STORY_W, 0], [0, STORY_H], [STORY_W, STORY_H]];
+  const far = Math.max(...corners.map(([x, y]) => Math.hypot(x - ox, y - oy))) + 60;
+  const radius = (start: number) => far * easeInOut(clamp((o - start) / WAVE_S, 0, 1));
+  const rWave = radius(WAVE_START);
+  const rHole = radius(WAVE_START + WAVE_LAG);
+  if (rWave <= 0) return;
+
+  // onda verde (as cores do símbolo), com uma borda clara na frente
+  if (rHole < far) {
+    ctx.save();
+    const g = ctx.createLinearGradient(0, STORY_H, STORY_W, 0);
+    g.addColorStop(0, BRAND_DARK);
+    g.addColorStop(1, BRAND_LIME);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(ox, oy, rWave, 0, Math.PI * 2);
+    if (rHole > 0) ctx.arc(ox, oy, rHole, 0, Math.PI * 2, true);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(ox, oy, rWave, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  // por dentro da onda, a tela da marca
+  if (rHole > 0) {
+    ctx.save();
+    if (rHole < far) {
+      ctx.beginPath();
+      ctx.arc(ox, oy, rHole, 0, Math.PI * 2);
+      ctx.clip();
+    }
+    drawLogoScene(ctx, t, data, o - LOGO_START);
+    ctx.restore();
+  }
+}
+
 export const rotaMapa: StoryLayout = {
   id: "rota-mapa",
   label: "Rota no mapa",
@@ -317,30 +580,41 @@ export const rotaMapa: StoryLayout = {
   animated: true,
   // o mapa ocupa o Story inteiro: no Feed 4:5 o recorte cortaria o mapa
   feed: false,
+  // o atleta escolhe quanto o vídeo dura; só o trecho com a câmera seguindo estica
+  video: { options: [15, 20, 25], default: 20 },
   available: ({ routePoints }) => routePoints.length >= 30,
   prepare({ activity }) {
-    if (mapCache.has(activity)) return Promise.resolve();
+    // o símbolo da marca, para o final do vídeo (sem ele, o final mostra só o nome)
+    const sym = symbol ? Promise.resolve() : loadArt(SYMBOL).then((img) => { symbol = img; }, () => {});
+    if (mapCache.has(activity)) return sym;
     let p = mapPending.get(activity);
     if (!p) {
       p = buildMap(activity).catch(() => { mapCache.set(activity, { overview: null, detail: null }); });
       mapPending.set(activity, p);
     }
-    return p;
+    return Promise.all([p, sym]).then(() => {});
   },
   draw(ctx, data: StoryLayoutData) {
     const { activity: a, color } = data;
-    const progress = Math.min(1, Math.max(0, data.progress ?? 1));
+    const { r, z, outro } = timeline(data);
+    const done = z >= 1;
     const bike = isBikeSport(a.sport);
     const t = track(a);
 
+    // na tela da marca (a onda já cobriu tudo) não precisa desenhar o mapa embaixo
+    if (outro != null && outro >= WAVE_START + WAVE_LAG + WAVE_S) {
+      drawLogoScene(ctx, t, data, outro - LOGO_START);
+      return;
+    }
+
     // fundo: o mapa; com foto ou fundo transparente, a escolha do atleta vale mais que o mapa
     let mapped = false;
-    const cam = t ? camera(t, progress) : null;
+    const cam = t ? camera(t, r, z) : null;
     if (t && cam && !data.photo && !data.transparent) mapped = drawMap(ctx, mapCache.get(a), cam, t);
     if (!mapped) drawBackdrop(ctx, data, { veil: 0.6, glow: { x: 540, y: 1040, r: 800 } });
     if (!data.transparent) drawVeils(ctx);
 
-    if (t && cam) drawTrack(ctx, t, cam, color, progress);
+    if (t && cam) drawTrack(ctx, t, cam, color, done);
 
     // topo: ritmo (ou velocidade) médio
     const avg = bike
@@ -382,8 +656,7 @@ export const rotaMapa: StoryLayout = {
     // rodapé: no vídeo, distância e tempo correm junto com a ponta da linha
     let meters = a.distance_m;
     let seconds = activeSeconds(a);
-    if (t && progress < 1 && cam) {
-      const r = Math.min(1, progress / ZOOM_OUT_AT);
+    if (t && r < 1 && cam) {
       const head = t.points[Math.min(t.points.length - 1, Math.floor(cam.head))];
       const last = t.points[t.points.length - 1];
       meters = head.distance_m ?? (a.distance_m ?? 0) * r;
@@ -394,5 +667,7 @@ export const rotaMapa: StoryLayout = {
     txt(ctx, dayLabel(startDate(a)), 540, 1770, { font: `500 28px ${SANS}`, color: rgba("#FFFFFF", 0.6), align: "center", tracking: 4, shadow: true });
     drawBrand(ctx, data.art, 540, 1805, 56);
     if (mapped) txt(ctx, MAP_ATTRIBUTION, 1052, 1898, { font: `500 20px ${SANS}`, color: "rgba(255,255,255,0.55)", align: "right" });
+
+    if (outro != null) drawOutro(ctx, t, cam, data, outro);
   },
 };

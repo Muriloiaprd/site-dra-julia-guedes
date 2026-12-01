@@ -28,6 +28,8 @@ export interface StoryLayoutData {
   athleteName: string | null;
   /** Quadro do vídeo: 0 = começo, 1 = imagem final (padrão). Só os modelos `animated` usam. */
   progress?: number;
+  /** Só na gravação de modelos com `video`: segundos desde o começo e duração total escolhida. */
+  video?: { t: number; total: number };
 }
 
 /** O que decide se um modelo faz sentido para a atividade (ex.: "Batimento" precisa de FC). */
@@ -50,6 +52,12 @@ export interface StoryLayout {
   isNew?: boolean;
   /** Sabe desenhar quadros intermediários (`data.progress`): pode virar vídeo. */
   animated?: boolean;
+  /**
+   * O modelo controla o próprio roteiro do vídeo (recebe `data.video`) e deixa o
+   * atleta escolher a duração entre `options` (segundos). Sem isso, o gerador usa
+   * o roteiro padrão (desenha em 5,5 s e segura 2 s).
+   */
+  video?: { options: number[]; default: number };
   /** false: o conteúdo ocupa o Story de cima a baixo e ficaria pequeno no Feed 4:5 (lib/story/feed.ts). */
   feed?: boolean;
   /** Carrega o que o desenho precisa e não vem pronto (ex.: tiles do mapa). O gerador redesenha quando termina e espera antes de gravar o vídeo. */
