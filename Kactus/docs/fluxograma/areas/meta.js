@@ -3,7 +3,7 @@
 // a cada mudança funcional (regra em Kactus/CLAUDE.md).
 KACTUS_MAPA.meta = {
   atualizado: "01/12/2026",
-  commit: "Rota no mapa mais nítido de perto",
+  commit: "Vídeo pronto some ao trocar a duração",
 
   existe: [
     { existe: false, nome: "Cadastro pela tela", detalhe: "Só por script (seed_user) ou pela rota /auth/register com ALLOW_REGISTRATION=true.", onde: "apps/api/kactus_api/routers/auth.py:40" },
@@ -35,6 +35,7 @@ KACTUS_MAPA.meta = {
   ],
 
   historico: [
+    { data: "01/12/2026", commit: "story-video-duracao", mudanca: "Gravar um vídeo de 25 s, trocar para 15 s e tocar em Compartilhar vídeo exportava o de 25 s: o cartão Vídeo pronto continuava com o vídeo antigo. Agora o cartão só aparece enquanto modelo e duração batem com o vídeo gravado, e o nome do arquivo leva a duração." },
     { data: "01/12/2026", commit: "story-mapa-nitido", mudanca: "Mapa do Rota no mapa mais nítido com a câmera perto: em vez de um mosaico único da rota inteira (que estourava o limite de canvas do iPhone e obrigava a ampliar o tile até 2,2–2,6×), baixa tiles soltos só por onde a câmera passa, no zoom em que ficam quase em tamanho natural (até o zoom 19 do OSM, no máximo 1,5×). O detalhe some no começo do afastamento e o mapa geral assume." },
     { data: "01/12/2026", commit: "story-video-webcodecs", mudanca: "O vídeo dos Stories saía com qualidade baixa no iPhone: o MediaRecorder grava ao vivo, em modo tempo real, e baixa a qualidade (e pula quadros) com o mapa se mexendo. Agora o vídeo é gerado quadro a quadro com WebCodecs (mediabunny): 30 fps exatos, modo qualidade, 16 Mbps; o MediaRecorder (também a 16 Mbps) fica de reserva para navegador sem WebCodecs." },
     { data: "01/12/2026", commit: "story-rota-mapa-final", mudanca: "O vídeo do Rota no mapa ganhou a escolha de duração (15, 20 ou 25 s, padrão 20; só o trecho com a câmera seguindo estica) e um final com a marca: cometa de luz percorrendo a rota, onda verde saindo da chegada que abre a tela do Kactus, símbolo crescendo com brilho, nome KACTUS abrindo, traçado do treino atrás e o resumo do treino. Modelos podem declarar video (opções de duração) e recebem data.video com o tempo do quadro." },

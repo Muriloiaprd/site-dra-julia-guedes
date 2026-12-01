@@ -312,16 +312,22 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
     }
   }
 
-  const videoName = video ? `kactus_${video.layoutId}_${activity.id}.${video.ext}` : "";
+  // o vídeo pronto só vale para o modelo e a duração escolhidos agora: trocou a duração
+  // (ou o modelo) depois de gravar, o cartão some e é preciso gravar de novo. Antes o
+  // cartão ficava com o vídeo antigo e o "Compartilhar vídeo" exportava a duração anterior.
+  const expectedSeconds = chosenSeconds ?? (VIDEO_DRAW_MS + VIDEO_HOLD_MS) / 1000;
+  const readyVideo = video && video.layoutId === layout?.id && video.seconds === expectedSeconds ? video : null;
+  // a duração no nome: no iPhone, arquivos com o mesmo nome se confundem no Arquivos/compartilhar
+  const videoName = readyVideo ? `kactus_${readyVideo.layoutId}_${Math.round(readyVideo.seconds)}s_${activity.id}.${readyVideo.ext}` : "";
 
   function videoFile(): File | null {
-    return video ? new File([video.blob], videoName, { type: video.blob.type }) : null;
+    return readyVideo ? new File([readyVideo.blob], videoName, { type: readyVideo.blob.type }) : null;
   }
 
   function handleSaveVideo() {
-    if (!video) return;
+    if (!readyVideo) return;
     const a = document.createElement("a");
-    a.href = video.url;
+    a.href = readyVideo.url;
     a.download = videoName;
     a.click();
   }
@@ -627,12 +633,12 @@ export function StoryGenerator({ activity, splits, zones, onClose }: {
           </div>
         )}
 
-        {video && (
+        {readyVideo && (
           <div className="mt-4 flex items-center gap-3 rounded-xl p-2.5" style={{ background: "rgba(0,255,102,0.06)", boxShadow: "inset 0 0 0 1px rgba(0,255,102,0.2)" }}>
-            <video src={video.url} autoPlay loop muted playsInline className="h-24 w-auto rounded-md" aria-label="Prévia do vídeo" />
+            <video src={readyVideo.url} autoPlay loop muted playsInline className="h-24 w-auto rounded-md" aria-label="Prévia do vídeo" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">Vídeo pronto · {layouts.find((l) => l.id === video.layoutId)?.label}</p>
-              <p className="text-[0.7rem] text-brand-muted">{video.seconds.toLocaleString("pt-BR")} s · {video.ext.toUpperCase()} · {(video.blob.size / 1e6).toFixed(1)} MB</p>
+              <p className="text-sm font-semibold">Vídeo pronto · {layouts.find((l) => l.id === readyVideo.layoutId)?.label}</p>
+              <p className="text-[0.7rem] text-brand-muted">{readyVideo.seconds.toLocaleString("pt-BR")} s · {readyVideo.ext.toUpperCase()} · {(readyVideo.blob.size / 1e6).toFixed(1)} MB</p>
               <div className="mt-2 flex gap-2">
                 <button onClick={handleShareVideo} className="od-btn od-btn-primary od-btn-sm">Compartilhar vídeo</button>
                 <button onClick={handleSaveVideo} className="od-btn od-btn-ghost od-btn-sm">Salvar</button>
